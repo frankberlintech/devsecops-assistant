@@ -3,9 +3,7 @@ name = "devsecops-assistant"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-authors = [
-    { name = "frankberlintech", email = "222873217+frankberlintech@users.noreply.github.com" }
-]
+authors = [{ name = "Nwaeke Frank" }]
 requires-python = ">=3.13"
 dependencies = [
     "mcp[cli]==1.30.0",
