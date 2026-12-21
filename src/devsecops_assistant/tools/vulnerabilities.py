@@ -24,9 +24,10 @@ READ_ONLY = ToolAnnotations(
 def register(mcp: FastMCP) -> None:
     @mcp.tool(annotations=READ_ONLY)
     def list_reports() -> dict[str, Any]:
-        """List the available vulnerability scan reports (Trivy JSON files).
+        """List the available scan reports (JSON files).
 
-        Use a returned name with get_vulnerability_report.
+        Use a Trivy report name with get_vulnerability_report and a gitleaks
+        report name with get_secret_scan_results.
         """
         settings = get_settings()
         names = list_report_names(settings.reports_dir)

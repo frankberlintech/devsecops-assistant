@@ -17,6 +17,7 @@ async def run_session(tmp_path: Path):
     reports_dir = tmp_path / "reports"
     reports_dir.mkdir()
     shutil.copy(ROOT / "sample_reports" / "trivy-sample.json", reports_dir)
+    shutil.copy(ROOT / "sample_reports" / "gitleaks-sample.json", reports_dir)
     audit_log = tmp_path / "audit.jsonl"
 
     env = {
@@ -50,21 +51,37 @@ async def run_session(tmp_path: Path):
                 "get_vulnerability_report",
                 {"report_name": "trivy-sample.json", "limit": 10_000},
             )
-    return tools, listed, good, traversal, bad_severity, too_many, audit_log
+            secrets = await session.call_tool(
+                "get_secret_scan_results", {"report_name": "gitleaks-sample.json"}
+            )
+            wrong_tool = await session.call_tool(
+                "get_secret_scan_results", {"report_name": "trivy-sample.json"}
+            )
+    return (
+        tools, listed, good, traversal, bad_severity, too_many,
+        secrets, wrong_tool, audit_log,
+    )
 
 
 def test_server_end_to_end(tmp_path):
-    tools, listed, good, traversal, bad_severity, too_many, audit_log = asyncio.run(
-        run_session(tmp_path)
-    )
+    (
+        tools, listed, good, traversal, bad_severity, too_many,
+        secrets, wrong_tool, audit_log,
+    ) = asyncio.run(run_session(tmp_path))
 
-    # Both tools are advertised as read-only.
+    # Every tool is advertised as read-only.
     by_name = {tool.name: tool for tool in tools.tools}
-    assert set(by_name) == {"list_reports", "get_vulnerability_report"}
+    assert set(by_name) == {
+        "list_reports",
+        "get_vulnerability_report",
+        "get_secret_scan_results",
+    }
     for tool in by_name.values():
         assert tool.annotations is not None and tool.annotations.readOnlyHint is True
 
-    assert json.loads(listed.content[0].text) == {"reports": ["trivy-sample.json"]}
+    assert json.loads(listed.content[0].text) == {
+        "reports": ["gitleaks-sample.json", "trivy-sample.json"]
+    }
 
     assert not good.isError
     result = json.loads(good.content[0].text)
@@ -74,6 +91,17 @@ def test_server_end_to_end(tmp_path):
         "CVE-2099-0002",
     ]
     assert result["counts_by_severity"]["CRITICAL"] == 2
+
+    # The secret tool returns findings but never any secret value or personal data.
+    assert not secrets.isError
+    text = secrets.content[0].text
+    leaks = json.loads(text)
+    assert leaks["total_findings"] == 3
+    assert leaks["counts_by_rule"] == {"github-pat": 2, "aws-access-token": 1}
+    for forbidden in ["FIXTURE-NOT-A-REAL-SECRET", "sample.author@example.com", "Sample Author"]:
+        assert forbidden not in text
+    # A report of the wrong kind is refused, not reported as clean.
+    assert wrong_tool.isError
 
     # Rejected requests come back as errors and reveal no file contents or paths.
     assert traversal.isError
@@ -87,4 +115,7 @@ def test_server_end_to_end(tmp_path):
     assert ("list_reports", "ok") in outcomes
     assert ("get_vulnerability_report", "ok") in outcomes
     assert ("get_vulnerability_report", "rejected") in outcomes
+    assert ("get_secret_scan_results", "ok") in outcomes
+    assert ("get_secret_scan_results", "rejected") in outcomes
+    assert "FIXTURE-NOT-A-REAL-SECRET" not in audit_log.read_text()
     assert all(line["caller"] == "local-stdio" for line in lines)

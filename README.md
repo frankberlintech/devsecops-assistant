@@ -10,6 +10,7 @@ An MCP server that lets an AI assistant read security scanner results and explai
 |---|---|
 | `list_reports` | List the scanner reports available to the server |
 | `get_vulnerability_report` | Summarize a Trivy vulnerability report: counts by severity plus the top findings, filtered by minimum severity |
+| `get_secret_scan_results` | Summarize a gitleaks report: findings by rule, file and line. Secret values are never returned |
 
 Counting, sorting and filtering are done in code, so results are deterministic. A language model only explains them.
 
