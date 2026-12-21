@@ -1,0 +1,75 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "example/sample-app:latest",
+  "ArtifactType": "container_image",
+  "Results": [
+    {
+      "Target": "example/sample-app:latest (debian 12.0)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2099-0001",
+          "PkgName": "sample-libssl",
+          "InstalledVersion": "1.0.0",
+          "FixedVersion": "1.0.2",
+          "Severity": "CRITICAL",
+          "Title": "Sample: remote code execution in sample-libssl",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        },
+        {
+          "VulnerabilityID": "CVE-2099-0002",
+          "PkgName": "sample-zlib",
+          "InstalledVersion": "2.1.0",
+          "FixedVersion": "",
+          "Severity": "HIGH",
+          "Title": "Sample: heap overflow in sample-zlib, no fix released yet",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        },
+        {
+          "VulnerabilityID": "CVE-2099-0003",
+          "PkgName": "sample-bash",
+          "InstalledVersion": "5.0.0",
+          "FixedVersion": "5.0.3",
+          "Severity": "LOW",
+          "Title": "Sample: minor information disclosure in sample-bash",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        }
+      ]
+    },
+    {
+      "Target": "requirements.lock",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2099-0004",
+          "PkgName": "sample-web-framework",
+          "InstalledVersion": "3.2.0",
+          "FixedVersion": "3.2.5",
+          "Severity": "CRITICAL",
+          "Title": "Sample: authentication bypass in sample-web-framework",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        },
+        {
+          "VulnerabilityID": "CVE-2099-0005",
+          "PkgName": "sample-yaml-parser",
+          "InstalledVersion": "1.4.0",
+          "FixedVersion": "1.4.2",
+          "Severity": "MEDIUM",
+          "Title": "Sample: denial of service through deeply nested input",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        },
+        {
+          "VulnerabilityID": "CVE-2099-0006",
+          "PkgName": "sample-http-client",
+          "InstalledVersion": "0.9.0",
+          "FixedVersion": "0.9.4",
+          "Severity": "HIGH",
+          "Title": "Sample: credentials leaked in redirect handling",
+          "Description": "Fictional entry for testing the assistant. Not a real vulnerability."
+        }
+      ]
+    }
+  ]
+}
