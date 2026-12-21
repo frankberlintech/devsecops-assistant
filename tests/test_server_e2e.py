@@ -91,6 +91,11 @@ def test_server_end_to_end(tmp_path):
         "CVE-2099-0002",
     ]
     assert result["counts_by_severity"]["CRITICAL"] == 2
+    # Upgrade advice comes through the server too, most severe packages first.
+    upgrades = {u["package"]: u for u in result["suggested_upgrades"]}
+    assert len(upgrades) == 3  # limit=3 applies to upgrades as well
+    assert upgrades["sample-libssl"]["suggested_version"] == "1.0.2"
+    assert upgrades["sample-web-framework"]["suggested_version"] == "3.2.5"
 
     # The secret tool returns findings but never any secret value or personal data.
     assert not secrets.isError

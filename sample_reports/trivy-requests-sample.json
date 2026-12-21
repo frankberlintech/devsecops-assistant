@@ -1,0 +1,54 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": ".",
+  "ArtifactType": "filesystem",
+  "Results": [
+    {
+      "Target": "requirements.txt",
+      "Class": "lang-pkgs",
+      "Type": "pip",
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2018-18074",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.20.0",
+          "Severity": "HIGH",
+          "Title": "python-requests: Redirect from HTTPS to HTTP does not remove Authorization header"
+        },
+        {
+          "VulnerabilityID": "CVE-2023-32681",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.31.0",
+          "Severity": "MEDIUM",
+          "Title": "python-requests: Unintended leak of Proxy-Authorization header"
+        },
+        {
+          "VulnerabilityID": "CVE-2024-35195",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.32.0",
+          "Severity": "MEDIUM",
+          "Title": "requests: subsequent requests to the same host ignore cert verification"
+        },
+        {
+          "VulnerabilityID": "CVE-2024-47081",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.32.4",
+          "Severity": "MEDIUM",
+          "Title": "requests: Requests vulnerable to .netrc credentials leak via malicious URLs"
+        },
+        {
+          "VulnerabilityID": "CVE-2026-25645",
+          "PkgName": "requests",
+          "InstalledVersion": "2.19.0",
+          "FixedVersion": "2.33.0",
+          "Severity": "MEDIUM",
+          "Title": "requests: Requests: Security bypass due to predictable temporary file creation"
+        }
+      ]
+    }
+  ]
+}
