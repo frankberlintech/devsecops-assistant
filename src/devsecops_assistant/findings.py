@@ -1,0 +1,185 @@
+"""The common finding shape, and the plain-language text that goes with it.
+
+Every scanner adapter turns its own report format into Finding objects. Everything
+after that (ordering, priority, wording, output) is the same for every scanner.
+
+Trust rules for the wording:
+  * Priority and all explanatory sentences are written here, in code. They are
+    reviewed text, not model output.
+  * Free text that a scanner supplies (the title) is kept in its own field,
+    `scanner_text`, and is never mixed into our sentences.
+  * The headline and steps do contain a few short identifiers (package name,
+    version, file location). They are cleaned and capped at IDENT_MAX characters.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+from .registry import CATEGORIES
+from .scanners.common import SEVERITY_RANK, clean_text
+
+PRIORITY_ORDER = {"do_first": 0, "do_soon": 1, "plan": 2}
+DETAIL_LEVELS = ("summary", "guided")
+IDENT_MAX = 80
+
+_SEVERITY_MEANING = {
+    "CRITICAL": "This is severe and is often easy to exploit.",
+    "HIGH": "This is serious and should be fixed soon.",
+    "MEDIUM": "This is a moderate risk.",
+    "LOW": "This is a low risk.",
+    "UNKNOWN": "The scanner did not rate how severe this is.",
+}
+
+_CATEGORY_WHY = {
+    "vulnerability": (
+        "A known vulnerability means attackers may already know how to exploit this version."
+    ),
+    "secret": (  # nosec B105 - explanatory sentence, not a credential
+        "Anyone who can see this secret may be able to act as you, and it stays in "
+        "your history even if you delete the line."
+    ),
+    "misconfiguration": (
+        "Insecure settings can expose systems or data even when the code is correct."
+    ),
+    "code_issue": "Flaws in your own code can let attackers misuse the application.",
+}
+
+
+def _ident(value: Any) -> str:
+    """A short, cleaned identifier that is safe to place inside our own sentences."""
+    return clean_text(value)[:IDENT_MAX]
+
+
+@dataclass(frozen=True)
+class Finding:
+    scanner: str
+    category: str
+    severity: str
+    id: str
+    location: str
+    title: str = ""  # scanner-supplied free text: untrusted
+    fix_available: bool = True
+    details: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if self.category not in CATEGORIES:
+            raise ValueError(f"Unknown category: {self.category!r}")
+        if self.severity not in SEVERITY_RANK:
+            raise ValueError(f"Unknown severity: {self.severity!r}")
+        for name in ("id", "location", "title"):
+            object.__setattr__(self, name, clean_text(getattr(self, name)))
+
+
+def priority(finding: Finding) -> str:
+    """What to do first. Decided here, in code, from category, severity and fix."""
+    if finding.category == "secret" or finding.severity == "CRITICAL":
+        return "do_first"
+    if finding.severity == "HIGH":
+        return "do_first" if finding.fix_available else "do_soon"
+    if finding.severity == "MEDIUM":
+        return "do_soon"
+    return "plan"
+
+
+def explain(finding: Finding) -> dict[str, Any]:
+    """Headline, why it matters, and the steps to take, in plain language."""
+    package = _ident(finding.details.get("package"))
+    installed = _ident(finding.details.get("installed_version"))
+    fixed = _ident(finding.details.get("fixed_version"))
+    location = _ident(finding.location)
+    rule = _ident(finding.id)
+
+    if finding.category == "vulnerability":
+        subject = " ".join(part for part in (package, installed) if part)
+        headline = (
+            f"{subject} has a known vulnerability ({rule})"
+            if subject
+            else f"Known vulnerability {rule}"
+        )
+        if fixed:
+            steps = [f"Upgrade {package or 'the package'} to {fixed} or later.",
+                     "Run your tests, then redeploy."]
+        else:
+            steps = [
+                "No fixed version is published yet.",
+                "Check the project's security advisory for a workaround, "
+                "or consider replacing the package.",
+            ]
+    elif finding.category == "secret":
+        headline = f"A secret was found in {location}"
+        steps = [
+            "Revoke or rotate the secret now, at the service that issued it.",
+            "Remove it from the code and load it from an environment variable "
+            "or a secret manager.",
+            "Check that service's logs for use you do not recognize.",
+            "If the repository is shared, remove the secret from git history too.",
+        ]
+    elif finding.category == "misconfiguration":
+        headline = f"Risky configuration in {location}: {rule}"
+        steps = [
+            "Review the setting named in the headline and change it to the secure option.",
+            "Run the scanner again to confirm it is fixed.",
+        ]
+    else:  # code_issue
+        headline = f"Possible code flaw in {location}: {rule}"
+        steps = [
+            "Review the code at the location in the headline.",
+            "Apply the fix the rule suggests, then run the scan again.",
+        ]
+
+    return {
+        "headline": headline,
+        "why_it_matters": f"{_CATEGORY_WHY[finding.category]} {_SEVERITY_MEANING[finding.severity]}",
+        "what_to_do": steps,
+    }
+
+
+def present(finding: Finding, *, detail: str = "guided") -> dict[str, Any]:
+    """The finding as the caller sees it: compact (summary) or explained (guided)."""
+    if detail not in DETAIL_LEVELS:
+        raise ValueError(f"detail must be one of: {', '.join(DETAIL_LEVELS)}")
+    text = explain(finding)
+    out: dict[str, Any] = {
+        "priority": priority(finding),
+        "severity": finding.severity,
+        "category": finding.category,
+        "scanner": finding.scanner,
+        "id": finding.id,
+        "location": finding.location,
+        "headline": text["headline"],
+    }
+    if detail == "guided":
+        out["why_it_matters"] = text["why_it_matters"]
+        out["what_to_do"] = text["what_to_do"]
+        out["scanner_text"] = finding.title
+        out["details"] = dict(finding.details)
+    return out
+
+
+def sort_findings(findings: list[Finding]) -> list[Finding]:
+    """Most urgent first: priority, then severity, then a stable tie-break."""
+    return sorted(
+        findings,
+        key=lambda x: (
+            PRIORITY_ORDER[priority(x)],
+            -SEVERITY_RANK[x.severity],
+            x.id,
+            x.location,
+        ),
+    )
+
+
+def count_findings(findings: list[Finding]) -> dict[str, dict[str, int]]:
+    """Counts by priority, severity and category. Every bucket is present, even at zero."""
+    counts = {
+        "by_priority": {name: 0 for name in PRIORITY_ORDER},
+        "by_severity": {name: 0 for name in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")},
+        "by_category": {name: 0 for name in CATEGORIES},
+    }
+    for finding in findings:
+        counts["by_priority"][priority(finding)] += 1
+        counts["by_severity"][finding.severity] += 1
+        counts["by_category"][finding.category] += 1
+    return counts

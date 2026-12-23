@@ -14,6 +14,8 @@ from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 
+from .registry import parse_enabled
+
 # Hard limits that protect the server and keep model context small.
 MAX_REPORT_BYTES = 5 * 1024 * 1024  # refuse report files larger than 5 MB
 MAX_LIMIT = 25  # most findings one call may return
@@ -24,6 +26,7 @@ TEXT_MAX_CHARS = 300  # longest text field returned to the model
 class Settings:
     reports_dir: Path
     audit_log_path: Path
+    enabled_scanners: frozenset[str]
 
 
 def load_settings() -> Settings:
@@ -43,7 +46,12 @@ def load_settings() -> Settings:
     audit_log_path = Path(
         os.environ.get("AUDIT_LOG_PATH", "logs/audit.jsonl")
     ).expanduser()
-    return Settings(reports_dir=reports_dir, audit_log_path=audit_log_path)
+    enabled_scanners = parse_enabled(os.environ.get("ENABLED_SCANNERS"))
+    return Settings(
+        reports_dir=reports_dir,
+        audit_log_path=audit_log_path,
+        enabled_scanners=enabled_scanners,
+    )
 
 
 @lru_cache(maxsize=1)
