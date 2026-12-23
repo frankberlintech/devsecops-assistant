@@ -67,6 +67,27 @@ def test_vulnerability_with_fix_says_which_version_to_install():
     assert any("2.33.0" in step for step in text["what_to_do"])
 
 
+def test_the_package_level_version_is_preferred_and_the_coverage_is_explained():
+    finding = make(
+        details={
+            "package": "requests",
+            "installed_version": "2.19.0",
+            "fixed_version": "2.20.0",
+            "recommended_version": "2.33.0",
+            "covered_findings": 5,
+        }
+    )
+    steps = f.explain(finding)["what_to_do"]
+    assert steps[0] == "Upgrade requests to 2.33.0 or later."
+    assert any("5 known issues" in step for step in steps)
+    assert not any("2.20.0" in step for step in steps)
+
+
+def test_a_single_issue_does_not_claim_extra_coverage():
+    steps = f.explain(make())["what_to_do"]
+    assert not any("known issues" in step for step in steps)
+
+
 def test_vulnerability_without_fix_says_so_plainly():
     finding = make(fix_available=False, details={"package": "zlib", "installed_version": "1.0"})
     text = f.explain(finding)

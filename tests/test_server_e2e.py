@@ -75,6 +75,8 @@ def test_server_end_to_end(tmp_path):
         "list_reports",
         "get_vulnerability_report",
         "get_secret_scan_results",
+        "get_findings",
+        "list_scanners",
     }
     for tool in by_name.values():
         assert tool.annotations is not None and tool.annotations.readOnlyHint is True

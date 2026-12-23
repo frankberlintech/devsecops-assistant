@@ -87,7 +87,11 @@ def explain(finding: Finding) -> dict[str, Any]:
     """Headline, why it matters, and the steps to take, in plain language."""
     package = _ident(finding.details.get("package"))
     installed = _ident(finding.details.get("installed_version"))
-    fixed = _ident(finding.details.get("fixed_version"))
+    # Prefer the version that fixes the whole package over this one finding's version.
+    fixed = _ident(finding.details.get("recommended_version")) or _ident(
+        finding.details.get("fixed_version")
+    )
+    covered = finding.details.get("covered_findings")
     location = _ident(finding.location)
     rule = _ident(finding.id)
 
@@ -99,8 +103,10 @@ def explain(finding: Finding) -> dict[str, Any]:
             else f"Known vulnerability {rule}"
         )
         if fixed:
-            steps = [f"Upgrade {package or 'the package'} to {fixed} or later.",
-                     "Run your tests, then redeploy."]
+            steps = [f"Upgrade {package or 'the package'} to {fixed} or later."]
+            if isinstance(covered, int) and covered > 1:
+                steps.append(f"That one upgrade fixes {covered} known issues in this package.")
+            steps.append("Run your tests, then redeploy.")
         else:
             steps = [
                 "No fixed version is published yet.",

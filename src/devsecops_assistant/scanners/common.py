@@ -6,6 +6,7 @@ goes through these functions, so the rules are written once.
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,14 @@ def clean_text(value: Any) -> str:
     if len(text) > config.TEXT_MAX_CHARS:
         text = text[: config.TEXT_MAX_CHARS - 1] + "…"
     return text
+
+
+def load_json(path: Path) -> Any:
+    """Read a report file as JSON. Size was already capped by resolve_report."""
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ReportError("Report is not valid JSON.")
 
 
 def resolve_report(reports_dir: Path, report_name: str) -> Path:

@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from ..findings import Finding
 from .common import ReportError, clean_text
 
 REDACTED = "[REDACTED]"
@@ -47,6 +48,61 @@ def _line(value: Any) -> int | None:
     if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
         return value
     return None
+
+
+def matches(data: Any) -> bool:
+    """Does this parsed JSON look like a gitleaks report? An empty report does."""
+    if data is None or data == []:
+        return True
+    return isinstance(data, list) and any(
+        isinstance(item, dict) and "RuleID" in item for item in data
+    )
+
+
+def _strings(finding: Finding) -> list[str]:
+    values = [finding.id, finding.location, finding.title]
+    values += [v for v in finding.details.values() if isinstance(v, str)]
+    return values
+
+
+def parse(data: Any) -> list[Finding]:
+    """gitleaks report (parsed JSON) -> findings in the common shape.
+
+    A leaked secret is always treated as HIGH: gitleaks gives no severity, and a
+    live credential in code is serious whatever it unlocks. The secret itself, the
+    matched text and personal data are never copied. A final check refuses to
+    return anything if a secret value still appears in a finding.
+    """
+    items = [] if data is None else [i for i in data if isinstance(i, dict)]
+    findings: list[Finding] = []
+    secret_values: list[str] = []
+    for item in items:
+        for field_name in ("Secret", "Match"):
+            value = item.get(field_name)
+            if isinstance(value, str) and len(value) >= _GUARD_MIN_LENGTH:
+                secret_values.append(value)
+        line = _line(item.get("StartLine"))
+        file_name = clean_text(item.get("File"))
+        findings.append(
+            Finding(
+                scanner="gitleaks",
+                category="secret",
+                severity="HIGH",
+                id=clean_text(item.get("RuleID")) or "unknown",
+                location=f"{file_name}:{line}" if line is not None else file_name,
+                title=clean_text(item.get("Description")),
+                fix_available=True,
+                details={
+                    "file": file_name,
+                    "line": line,
+                    "commit": clean_text(item.get("Commit"))[:8] or None,
+                },
+            )
+        )
+    for finding in findings:
+        if any(value in text for value in secret_values for text in _strings(finding)):
+            raise ReportError("Output blocked: it would have contained a secret value.")
+    return findings
 
 
 def summarize_secrets(path: Path, *, limit: int) -> dict[str, Any]:
