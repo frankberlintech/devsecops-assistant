@@ -28,8 +28,11 @@ SCANNERS: dict[str, ScannerInfo] = {
     "trivy": ScannerInfo(
         name="trivy",
         category="vulnerability",
-        description="Known vulnerabilities (CVEs) in dependencies and container images.",
-        report_format="Trivy JSON (trivy fs --format json)",
+        description=(
+            "Known vulnerabilities (CVEs) in dependencies and container images, and "
+            "risky settings in Dockerfile, Kubernetes and Terraform files."
+        ),
+        report_format="Trivy JSON (trivy fs or trivy config, with --format json)",
     ),
     "gitleaks": ScannerInfo(
         name="gitleaks",

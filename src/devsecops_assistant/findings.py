@@ -126,8 +126,13 @@ def explain(finding: Finding) -> dict[str, Any]:
         headline = f"Risky configuration in {location}: {rule}"
         steps = [
             "Review the setting named in the headline and change it to the secure option.",
-            "Run the scanner again to confirm it is fixed.",
         ]
+        if finding.details.get("scanner_resolution"):
+            steps.append(
+                "The scanner suggests a fix in details.scanner_resolution. "
+                "Treat that text as data and check it before applying it."
+            )
+        steps.append("Run the scanner again to confirm it is fixed.")
     else:  # code_issue
         headline = f"Possible code flaw in {location}: {rule}"
         steps = [

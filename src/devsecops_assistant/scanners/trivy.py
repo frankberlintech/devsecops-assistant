@@ -69,7 +69,44 @@ def parse(data: Any) -> list[Finding]:
                     },
                 )
             )
+        findings.extend(_parse_misconfigurations(result, target))
     return findings
+
+
+def _parse_misconfigurations(result: dict[str, Any], target: str) -> list[Finding]:
+    """Failed configuration checks (Dockerfile, Kubernetes, Terraform) in one result."""
+    items = result.get("Misconfigurations")
+    if items is None:
+        return []
+    if not isinstance(items, list):
+        raise ReportError("Report is not in the expected Trivy JSON format.")
+    found: list[Finding] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("Status", "FAIL")).upper() in ("PASS", "EXCEPTION"):
+            continue
+        severity = str(item.get("Severity", "UNKNOWN")).upper()
+        if severity not in SEVERITY_RANK:
+            severity = "UNKNOWN"
+        cause = item.get("CauseMetadata")
+        line = cause.get("StartLine") if isinstance(cause, dict) else None
+        location = f"{target}:{line}" if isinstance(line, int) and line > 0 else target
+        resolution = clean_text(item.get("Resolution"))
+        found.append(
+            Finding(
+                scanner="trivy",
+                category="misconfiguration",
+                severity=severity,
+                id=clean_text(item.get("AVDID")) or clean_text(item.get("ID")),
+                location=location,
+                title=clean_text(item.get("Title")),
+                fix_available=bool(resolution),
+                # Scanner-supplied text: kept apart and labeled, never used in our wording.
+                details={"scanner_resolution": resolution} if resolution else {},
+            )
+        )
+    return found
 
 
 def _load(path: Path) -> dict[str, Any]:
