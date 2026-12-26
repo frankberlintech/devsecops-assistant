@@ -128,3 +128,7 @@ Next:
 ## Author
 
 Nwaeke Frank ([@frankberlintech](https://github.com/frankberlintech))
+
+## Design decisions
+
+Why the project is built this way is recorded in [docs/adr](docs/adr/README.md).

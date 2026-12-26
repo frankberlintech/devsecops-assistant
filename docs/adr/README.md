@@ -1,0 +1,15 @@
+# Architecture decision records
+
+Short notes on the important decisions behind this project: what we faced, what we chose, why, and what we gave up. Each record is one decision. A decision is never deleted. If it changes, a new record replaces it and the old one is marked as superseded.
+
+| No. | Decision | Status |
+|---|---|---|
+| [0001](0001-code-decides-the-model-explains.md) | Code decides priority, the model only explains | Accepted |
+| [0002](0002-server-reads-reports-and-never-runs-scanners.md) | The server reads reports and never runs scanners | Accepted |
+| [0003](0003-fixed-scanner-list-switched-by-an-administrator.md) | A fixed scanner list, switched by an administrator | Accepted |
+| [0004](0004-scanner-text-is-untrusted.md) | Scanner text is untrusted data | Accepted |
+| [0005](0005-one-common-finding-shape.md) | One common finding shape, one adapter per scanner | Accepted |
+| [0006](0006-unknown-or-malformed-reports-are-errors.md) | Unknown or malformed reports are errors, never clean | Accepted |
+| [0007](0007-no-defectdojo-integration-for-now.md) | No DefectDojo integration for now | Accepted |
+
+New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.
