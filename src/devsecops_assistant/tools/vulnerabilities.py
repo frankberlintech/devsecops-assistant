@@ -63,9 +63,7 @@ def register(mcp: FastMCP) -> None:
         }
         try:
             path = resolve_report(settings.reports_dir, report_name)
-            result = trivy.summarize_vulnerabilities(
-                path, min_severity=min_severity, limit=limit
-            )
+            result = trivy.summarize_vulnerabilities(path, min_severity=min_severity, limit=limit)
         except ReportError as error:
             write_audit(
                 settings.audit_log_path,

@@ -4,26 +4,44 @@ from devsecops_assistant import findings as f
 from devsecops_assistant import rollup
 
 
-def vuln(id="CVE-2024-0001", severity="HIGH", location="requirements.txt",
-         package="requests", installed="2.19.0", fixed="2.33.0", **extra):
+def vuln(
+    id="CVE-2024-0001",
+    severity="HIGH",
+    location="requirements.txt",
+    package="requests",
+    installed="2.19.0",
+    fixed="2.33.0",
+    **extra,
+):
     details = {"package": package, "installed_version": installed, "fixed_version": fixed}
     details.update(extra.pop("details", {}))
     return f.Finding(
-        scanner="trivy", category="vulnerability", severity=severity, id=id,
-        location=location, title=extra.pop("title", "scanner title"),
-        fix_available=bool(fixed), details=details, **extra,
+        scanner="trivy",
+        category="vulnerability",
+        severity=severity,
+        id=id,
+        location=location,
+        title=extra.pop("title", "scanner title"),
+        fix_available=bool(fixed),
+        details=details,
+        **extra,
     )
 
 
 def secret(rule="github-pat", file="app/config.py", line=4, commit="abcd1234"):
     return f.Finding(
-        scanner="gitleaks", category="secret", severity="HIGH", id=rule,
-        location=f"{file}:{line}", title="",
+        scanner="gitleaks",
+        category="secret",
+        severity="HIGH",
+        id=rule,
+        location=f"{file}:{line}",
+        title="",
         details={"file": file, "line": line, "commit": commit},
     )
 
 
 # ---- merging ------------------------------------------------------------------
+
 
 def test_the_same_vulnerability_in_two_targets_becomes_one_finding():
     merged = rollup.merge_findings(
@@ -89,6 +107,7 @@ def test_merging_does_not_change_the_input_and_keeps_the_first_seen_order():
 
 # ---- presented output -----------------------------------------------------------
 
+
 def test_presented_finding_shows_how_many_places_it_was_found():
     [one] = rollup.merge_findings([secret(line=4), secret(line=9)])
     shown = f.present(one, detail="summary")
@@ -99,6 +118,7 @@ def test_presented_finding_shows_how_many_places_it_was_found():
 
 
 # ---- overview -------------------------------------------------------------------
+
 
 def test_overview_of_a_clean_report():
     text = rollup.overview("trivy", raw_total=0, findings=[])
@@ -127,6 +147,7 @@ def test_overview_never_contains_scanner_supplied_text():
 
 
 # ---- actions --------------------------------------------------------------------
+
 
 def test_one_action_per_package_with_the_version_that_fixes_everything():
     items = [
@@ -158,8 +179,10 @@ def test_one_action_per_file_for_secrets_even_with_several_rules():
 
 def test_actions_are_ordered_most_urgent_first():
     items = rollup.merge_findings(
-        [vuln(package="low-pkg", severity="LOW", details={"recommended_version": "9.9"}),
-         secret(file="x.py")]
+        [
+            vuln(package="low-pkg", severity="LOW", details={"recommended_version": "9.9"}),
+            secret(file="x.py"),
+        ]
     )
     actions = rollup.build_actions(items)
     assert [a["priority"] for a in actions] == ["do_first", "plan"]
@@ -172,8 +195,9 @@ def test_actions_never_contain_scanner_supplied_text():
 
 
 def test_a_major_version_jump_is_flagged_in_the_action_itself():
-    item = vuln(installed="1.9.0", details={"recommended_version": "2.0.1",
-                                            "major_version_change": True})
+    item = vuln(
+        installed="1.9.0", details={"recommended_version": "2.0.1", "major_version_change": True}
+    )
     [action] = rollup.build_actions([item])
     assert action["action"].startswith("Upgrade requests from 1.9.0 to 2.0.1 or later.")
     assert "major version change" in action["action"]

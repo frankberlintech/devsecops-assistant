@@ -12,8 +12,8 @@ from .. import adapters
 from ..audit import write_audit
 from ..config import MAX_LIMIT, get_settings
 from ..findings import count_findings, present, sort_findings
-from ..rollup import build_actions, merge_findings, overview
 from ..registry import SCANNERS
+from ..rollup import build_actions, merge_findings, overview
 from ..scanners import trivy
 from ..scanners.common import SEVERITY_RANK, ReportError, resolve_report
 from .vulnerabilities import READ_ONLY

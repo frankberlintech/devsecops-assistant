@@ -28,7 +28,7 @@ def _load(path: Path) -> list[dict[str, Any]]:
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ReportError("Report is not valid JSON.")
+        raise ReportError("Report is not valid JSON.") from None
     if data is None:  # some gitleaks versions write null when nothing is found
         return []
     if not isinstance(data, list):
@@ -38,9 +38,7 @@ def _load(path: Path) -> list[dict[str, Any]]:
     items = [item for item in data if isinstance(item, dict)]
     # A wrong file must not look like a clean scan.
     if data and not any("RuleID" in item for item in items):
-        raise ReportError(
-            "Report is not in the expected gitleaks JSON format (no RuleID fields)."
-        )
+        raise ReportError("Report is not in the expected gitleaks JSON format (no RuleID fields).")
     return items
 
 

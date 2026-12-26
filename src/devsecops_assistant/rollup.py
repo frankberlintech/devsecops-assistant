@@ -27,7 +27,7 @@ def _secret_file(finding: Finding) -> str:
     return _ident(finding.details.get("file") or finding.location.rsplit(":", 1)[0])
 
 
-def _merge_key(finding: Finding) -> tuple:
+def _merge_key(finding: Finding) -> tuple[Any, ...]:
     if finding.category == "vulnerability":
         return (
             finding.scanner,
@@ -43,7 +43,7 @@ def _merge_key(finding: Finding) -> tuple:
 
 def merge_findings(findings: list[Finding]) -> list[Finding]:
     """Merge repeats. Keeps first-seen order. Does not change the input list."""
-    groups: dict[tuple, list[Finding]] = {}
+    groups: dict[tuple[Any, ...], list[Finding]] = {}
     for finding in findings:
         groups.setdefault(_merge_key(finding), []).append(finding)
 
@@ -93,7 +93,7 @@ def overview(scanner: str, raw_total: int, findings: list[Finding]) -> str:
     if repeats > 0:
         verb = "was a repeat" if repeats == 1 else "were repeats"
         text += f" ({raw_total} results, {repeats} {verb})"
-    counts = {key: 0 for key in PRIORITY_ORDER}
+    counts = dict.fromkeys(PRIORITY_ORDER, 0)
     for finding in findings:
         counts[priority(finding)] += 1
     parts = [f"{n} {_PRIORITY_WORDS[key]}" for key, n in counts.items() if n]
@@ -107,8 +107,9 @@ def _occurrences(finding: Finding) -> int:
 
 def build_actions(findings: list[Finding]) -> list[dict[str, Any]]:
     """One action per package or file. Most urgent first."""
-    groups: dict[tuple, list[Finding]] = {}
+    groups: dict[tuple[Any, ...], list[Finding]] = {}
     for finding in findings:
+        key: tuple[Any, ...]
         if finding.category == "vulnerability":
             key = (
                 "vuln",

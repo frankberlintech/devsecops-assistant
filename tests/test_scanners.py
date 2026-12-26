@@ -24,9 +24,7 @@ def make_vuln(vuln_id, severity, pkg="pkg", description="", title="t", fixed="1.
 def write_report(folder: Path, name: str, vulns: list) -> Path:
     path = folder / name
     path.write_text(
-        json.dumps(
-            {"ArtifactName": "demo", "Results": [{"Target": "t", "Vulnerabilities": vulns}]}
-        )
+        json.dumps({"ArtifactName": "demo", "Results": [{"Target": "t", "Vulnerabilities": vulns}]})
     )
     return path
 

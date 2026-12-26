@@ -11,7 +11,7 @@ protocol channel and stray output would corrupt it.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +25,7 @@ def write_audit(
     detail: dict[str, Any] | None = None,
 ) -> None:
     record = {
-        "ts": datetime.now(timezone.utc).isoformat(),
+        "ts": datetime.now(UTC).isoformat(),
         "caller": "local-stdio",  # stdio has no user identity; HTTP auth adds one later
         "tool": tool,
         "arguments": arguments,

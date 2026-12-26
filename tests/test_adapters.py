@@ -34,7 +34,11 @@ def test_trivy_findings_have_the_common_shape():
     assert len(findings) == 6
     by_id = {f.id: f for f in findings}
     libssl = by_id["CVE-2099-0001"]
-    assert (libssl.scanner, libssl.category, libssl.severity) == ("trivy", "vulnerability", "CRITICAL")
+    assert (libssl.scanner, libssl.category, libssl.severity) == (
+        "trivy",
+        "vulnerability",
+        "CRITICAL",
+    )
     assert libssl.location == "example/sample-app:latest (debian 12.0)"
     assert libssl.details["package"] == "sample-libssl"
     assert libssl.details["fixed_version"] == "1.0.2" and libssl.fix_available
@@ -43,8 +47,13 @@ def test_trivy_findings_have_the_common_shape():
 
 
 def test_trivy_odd_entries_do_not_crash_and_a_bad_shape_is_rejected():
-    data = {"Results": [None, {"Target": "x", "Vulnerabilities": None},
-                        {"Target": "y", "Vulnerabilities": ["bad", None, {"Severity": "WEIRD"}]}]}
+    data = {
+        "Results": [
+            None,
+            {"Target": "x", "Vulnerabilities": None},
+            {"Target": "y", "Vulnerabilities": ["bad", None, {"Severity": "WEIRD"}]},
+        ]
+    }
     findings = trivy.parse(data)
     assert len(findings) == 1 and findings[0].severity == "UNKNOWN"
     with pytest.raises(common.ReportError):
@@ -78,8 +87,11 @@ def test_the_right_adapter_is_chosen_from_the_report_itself(tmp_path):
 
 @pytest.mark.parametrize(
     "data, scanner",
-    [([], "gitleaks"), (None, "gitleaks"),
-     ({"SchemaVersion": 2, "ArtifactName": ".", "Results": []}, "trivy")],
+    [
+        ([], "gitleaks"),
+        (None, "gitleaks"),
+        ({"SchemaVersion": 2, "ArtifactName": ".", "Results": []}, "trivy"),
+    ],
 )
 def test_clean_reports_are_recognised_and_empty(tmp_path, data, scanner):
     assert adapters.read_findings(write(tmp_path, data), BOTH) == (scanner, [])

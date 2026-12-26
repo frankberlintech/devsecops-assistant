@@ -26,6 +26,7 @@ def make(category="vulnerability", severity="HIGH", **overrides):
 
 # ---- validation -------------------------------------------------------------
 
+
 def test_unknown_category_or_severity_is_rejected():
     with pytest.raises(ValueError):
         make(category="gossip")
@@ -41,6 +42,7 @@ def test_scanner_text_is_cleaned_on_creation():
 
 
 # ---- priority: decided in code ---------------------------------------------
+
 
 @pytest.mark.parametrize(
     "category, severity, fix, expected",
@@ -60,6 +62,7 @@ def test_priority_rules(category, severity, fix, expected):
 
 
 # ---- plain-language text ----------------------------------------------------
+
 
 def test_vulnerability_with_fix_says_which_version_to_install():
     text = f.explain(make())
@@ -136,9 +139,19 @@ def test_identifiers_in_the_headline_are_capped():
 
 # ---- output modes ------------------------------------------------------------
 
+
 def test_summary_mode_is_compact():
     out = f.present(make(), detail="summary")
-    assert set(out) == {"priority", "severity", "category", "scanner", "id", "location", "occurrences", "headline"}
+    assert set(out) == {
+        "priority",
+        "severity",
+        "category",
+        "scanner",
+        "id",
+        "location",
+        "occurrences",
+        "headline",
+    }
 
 
 def test_guided_mode_adds_explanations_and_keeps_scanner_text_separate():
@@ -154,6 +167,7 @@ def test_unknown_detail_level_is_rejected():
 
 
 # ---- ordering and counts -----------------------------------------------------
+
 
 def test_findings_are_sorted_most_urgent_first():
     items = [

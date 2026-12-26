@@ -117,8 +117,7 @@ def explain(finding: Finding) -> dict[str, Any]:
         headline = f"A secret was found in {location}"
         steps = [
             "Revoke or rotate the secret now, at the service that issued it.",
-            "Remove it from the code and load it from an environment variable "
-            "or a secret manager.",
+            "Remove it from the code and load it from an environment variable or a secret manager.",
             "Check that service's logs for use you do not recognize.",
             "If the repository is shared, remove the secret from git history too.",
         ]
@@ -146,7 +145,9 @@ def explain(finding: Finding) -> dict[str, Any]:
 
     return {
         "headline": headline,
-        "why_it_matters": f"{_CATEGORY_WHY[finding.category]} {_SEVERITY_MEANING[finding.severity]}",
+        "why_it_matters": (
+            f"{_CATEGORY_WHY[finding.category]} {_SEVERITY_MEANING[finding.severity]}"
+        ),
         "what_to_do": steps,
     }
 
@@ -190,9 +191,9 @@ def sort_findings(findings: list[Finding]) -> list[Finding]:
 def count_findings(findings: list[Finding]) -> dict[str, dict[str, int]]:
     """Counts by priority, severity and category. Every bucket is present, even at zero."""
     counts = {
-        "by_priority": {name: 0 for name in PRIORITY_ORDER},
-        "by_severity": {name: 0 for name in ("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN")},
-        "by_category": {name: 0 for name in CATEGORIES},
+        "by_priority": dict.fromkeys(PRIORITY_ORDER, 0),
+        "by_severity": dict.fromkeys(("CRITICAL", "HIGH", "MEDIUM", "LOW", "UNKNOWN"), 0),
+        "by_category": dict.fromkeys(CATEGORIES, 0),
     }
     for finding in findings:
         counts["by_priority"][priority(finding)] += 1

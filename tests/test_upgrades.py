@@ -62,7 +62,10 @@ def test_versions_compare_as_numbers_not_text(folder):
     # As text "2.9.0" > "2.10.0". As versions, 2.10.0 is newer.
     [upgrade] = upgrades(
         folder,
-        [vuln("CVE-1", "HIGH", "lib", "2.0.0", "2.9.0"), vuln("CVE-2", "HIGH", "lib", "2.0.0", "2.10.0")],
+        [
+            vuln("CVE-1", "HIGH", "lib", "2.0.0", "2.9.0"),
+            vuln("CVE-2", "HIGH", "lib", "2.0.0", "2.10.0"),
+        ],
     )
     assert upgrade["suggested_version"] == "2.10.0"
 
@@ -70,7 +73,10 @@ def test_versions_compare_as_numbers_not_text(folder):
 def test_a_finding_with_no_fix_is_listed_as_unfixed(folder):
     [upgrade] = upgrades(
         folder,
-        [vuln("CVE-1", "HIGH", "lib", "1.0.0", "1.2.0"), vuln("CVE-2", "CRITICAL", "lib", "1.0.0", "")],
+        [
+            vuln("CVE-1", "HIGH", "lib", "1.0.0", "1.2.0"),
+            vuln("CVE-2", "CRITICAL", "lib", "1.0.0", ""),
+        ],
     )
     assert upgrade["suggested_version"] == "1.2.0"
     assert upgrade["status"] == "ok"
@@ -113,7 +119,10 @@ def test_upgrades_are_computed_from_all_findings_not_only_the_filtered_ones(fold
 def test_different_installed_versions_are_separate_entries(folder):
     result = upgrades(
         folder,
-        [vuln("CVE-1", "HIGH", "lib", "1.0.0", "1.5.0"), vuln("CVE-2", "HIGH", "lib", "2.0.0", "2.5.0")],
+        [
+            vuln("CVE-1", "HIGH", "lib", "1.0.0", "1.5.0"),
+            vuln("CVE-2", "HIGH", "lib", "2.0.0", "2.5.0"),
+        ],
     )
     assert sorted((u["installed_version"], u["suggested_version"]) for u in result) == [
         ("1.0.0", "1.5.0"),

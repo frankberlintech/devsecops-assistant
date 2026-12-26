@@ -36,16 +36,12 @@ def load_settings() -> Settings:
 
     reports = os.environ.get("REPORTS_DIR")
     if not reports:
-        raise RuntimeError(
-            "REPORTS_DIR is not set. Copy .env.example to .env and set it."
-        )
+        raise RuntimeError("REPORTS_DIR is not set. Copy .env.example to .env and set it.")
     reports_dir = Path(reports).expanduser().resolve()
     if not reports_dir.is_dir():
         raise RuntimeError(f"REPORTS_DIR is not a folder: {reports_dir}")
 
-    audit_log_path = Path(
-        os.environ.get("AUDIT_LOG_PATH", "logs/audit.jsonl")
-    ).expanduser()
+    audit_log_path = Path(os.environ.get("AUDIT_LOG_PATH", "logs/audit.jsonl")).expanduser()
     enabled_scanners = parse_enabled(os.environ.get("ENABLED_SCANNERS"))
     return Settings(
         reports_dir=reports_dir,

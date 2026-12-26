@@ -25,9 +25,11 @@ def test_default_permissions_are_read_only():
     for path in WORKFLOWS:
         text = path.read_text()
         assert re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*$", text), path.name
-        assert "write" not in text.lower().replace("write-all", "WRITE") or "write" not in re.findall(
-            r"(?m)^\s+[\w-]+:\s*(write\S*)", text
-        ), f"{path.name} grants write access"
+        assert "write" not in text.lower().replace(
+            "write-all", "WRITE"
+        ) or "write" not in re.findall(r"(?m)^\s+[\w-]+:\s*(write\S*)", text), (
+            f"{path.name} grants write access"
+        )
 
 
 def test_untrusted_pull_request_code_never_gets_secrets():
@@ -49,6 +51,7 @@ def test_the_workflow_runs_the_tests_from_the_locked_dependencies():
 
 
 # ---- step 1b: security scans in CI ------------------------------------------------
+
 
 def all_text():
     return "\n".join(p.read_text() for p in WORKFLOWS)
@@ -89,3 +92,18 @@ def test_scan_jobs_stay_read_only_and_never_use_secrets():
     text = all_text()
     assert "secrets." not in text
     assert "${{ github.event" not in text  # untrusted event text must never reach a shell
+
+
+# ---- code quality gates -----------------------------------------------------------
+
+
+def test_ci_checks_style_lint_and_types():
+    text = all_text()
+    for command in ("ruff check", "ruff format --check", "mypy"):
+        assert command in text, f"CI must run: {command}"
+
+
+def test_the_quality_tools_have_strict_settings_in_the_repository():
+    assert "strict = True" in (ROOT / "mypy.ini").read_text()
+    ruff = (ROOT / "ruff.toml").read_text()
+    assert '"S"' in ruff  # security rules stay switched on

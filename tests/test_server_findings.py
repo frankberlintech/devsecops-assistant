@@ -33,11 +33,10 @@ async def session_calls(tmp_path, calls, enabled=None, extra_reports=None):
         cwd=str(tmp_path),
     )
     results = []
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            for tool, arguments in calls:
-                results.append(await session.call_tool(tool, arguments))
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        for tool, arguments in calls:
+            results.append(await session.call_tool(tool, arguments))
     return results, audit_log
 
 
@@ -84,8 +83,12 @@ def test_new_tools_with_everything_enabled(tmp_path):
 
     # Most urgent first, whatever order the scanner wrote them in.
     assert [x["id"] for x in vulns["findings"]] == [
-        "CVE-2099-0001", "CVE-2099-0004", "CVE-2099-0006",
-        "CVE-2099-0002", "CVE-2099-0005", "CVE-2099-0003",
+        "CVE-2099-0001",
+        "CVE-2099-0004",
+        "CVE-2099-0006",
+        "CVE-2099-0002",
+        "CVE-2099-0005",
+        "CVE-2099-0003",
     ]
 
     # Bad input is refused.
@@ -132,7 +135,10 @@ def test_overview_and_actions_in_the_real_tool_output(tmp_path):
             tmp_path,
             [
                 ("get_findings", {"report_name": "gitleaks-sample.json", "detail": "summary"}),
-                ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "summary"}),
+                (
+                    "get_findings",
+                    {"report_name": "trivy-requests-sample.json", "detail": "summary"},
+                ),
             ],
         )
     )
@@ -158,7 +164,10 @@ def test_summary_mode_leaves_out_the_long_upgrade_table_but_guided_keeps_it(tmp_
         session_calls(
             tmp_path,
             [
-                ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "summary"}),
+                (
+                    "get_findings",
+                    {"report_name": "trivy-requests-sample.json", "detail": "summary"},
+                ),
                 ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "guided"}),
             ],
         )
@@ -172,14 +181,21 @@ def test_summary_mode_leaves_out_the_long_upgrade_table_but_guided_keeps_it(tmp_
 def test_a_major_version_jump_reaches_the_action_through_the_real_tool(tmp_path):
     report = {
         "SchemaVersion": 2,
-        "Results": [{
-            "Target": "requirements.txt",
-            "Vulnerabilities": [{
-                "VulnerabilityID": "CVE-2099-1111", "PkgName": "oldlib",
-                "InstalledVersion": "1.9.0", "FixedVersion": "2.0.1",
-                "Severity": "HIGH", "Title": "fixture",
-            }],
-        }],
+        "Results": [
+            {
+                "Target": "requirements.txt",
+                "Vulnerabilities": [
+                    {
+                        "VulnerabilityID": "CVE-2099-1111",
+                        "PkgName": "oldlib",
+                        "InstalledVersion": "1.9.0",
+                        "FixedVersion": "2.0.1",
+                        "Severity": "HIGH",
+                        "Title": "fixture",
+                    }
+                ],
+            }
+        ],
     }
     (result,), _ = asyncio.run(
         session_calls(

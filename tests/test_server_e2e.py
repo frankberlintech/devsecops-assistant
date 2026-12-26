@@ -31,42 +31,55 @@ async def run_session(tmp_path: Path):
         env=env,
         cwd=str(tmp_path),  # no .env here: settings must come from the environment
     )
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            tools = await session.list_tools()
-            listed = await session.call_tool("list_reports", {})
-            good = await session.call_tool(
-                "get_vulnerability_report",
-                {"report_name": "trivy-sample.json", "min_severity": "HIGH", "limit": 3},
-            )
-            traversal = await session.call_tool(
-                "get_vulnerability_report", {"report_name": "../../etc/passwd"}
-            )
-            bad_severity = await session.call_tool(
-                "get_vulnerability_report",
-                {"report_name": "trivy-sample.json", "min_severity": "SEVERE"},
-            )
-            too_many = await session.call_tool(
-                "get_vulnerability_report",
-                {"report_name": "trivy-sample.json", "limit": 10_000},
-            )
-            secrets = await session.call_tool(
-                "get_secret_scan_results", {"report_name": "gitleaks-sample.json"}
-            )
-            wrong_tool = await session.call_tool(
-                "get_secret_scan_results", {"report_name": "trivy-sample.json"}
-            )
+    async with stdio_client(params) as (read, write), ClientSession(read, write) as session:
+        await session.initialize()
+        tools = await session.list_tools()
+        listed = await session.call_tool("list_reports", {})
+        good = await session.call_tool(
+            "get_vulnerability_report",
+            {"report_name": "trivy-sample.json", "min_severity": "HIGH", "limit": 3},
+        )
+        traversal = await session.call_tool(
+            "get_vulnerability_report", {"report_name": "../../etc/passwd"}
+        )
+        bad_severity = await session.call_tool(
+            "get_vulnerability_report",
+            {"report_name": "trivy-sample.json", "min_severity": "SEVERE"},
+        )
+        too_many = await session.call_tool(
+            "get_vulnerability_report",
+            {"report_name": "trivy-sample.json", "limit": 10_000},
+        )
+        secrets = await session.call_tool(
+            "get_secret_scan_results", {"report_name": "gitleaks-sample.json"}
+        )
+        wrong_tool = await session.call_tool(
+            "get_secret_scan_results", {"report_name": "trivy-sample.json"}
+        )
     return (
-        tools, listed, good, traversal, bad_severity, too_many,
-        secrets, wrong_tool, audit_log,
+        tools,
+        listed,
+        good,
+        traversal,
+        bad_severity,
+        too_many,
+        secrets,
+        wrong_tool,
+        audit_log,
     )
 
 
 def test_server_end_to_end(tmp_path):
     (
-        tools, listed, good, traversal, bad_severity, too_many,
-        secrets, wrong_tool, audit_log,
+        tools,
+        listed,
+        good,
+        traversal,
+        bad_severity,
+        too_many,
+        secrets,
+        wrong_tool,
+        audit_log,
     ) = asyncio.run(run_session(tmp_path))
 
     # Every tool is advertised as read-only.

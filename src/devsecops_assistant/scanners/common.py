@@ -38,7 +38,7 @@ def load_json(path: Path) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ReportError("Report is not valid JSON.")
+        raise ReportError("Report is not valid JSON.") from None
 
 
 def resolve_report(reports_dir: Path, report_name: str) -> Path:
@@ -52,13 +52,12 @@ def resolve_report(reports_dir: Path, report_name: str) -> Path:
         or not REPORT_NAME_RE.fullmatch(report_name)
     ):
         raise ReportError(
-            "Invalid report name. Use a plain file name ending in .json "
-            "(see list_reports)."
+            "Invalid report name. Use a plain file name ending in .json (see list_reports)."
         )
     try:
         resolved = (reports_dir / report_name).resolve(strict=True)
     except (FileNotFoundError, OSError):
-        raise ReportError("Report not found. Use list_reports to see what exists.")
+        raise ReportError("Report not found. Use list_reports to see what exists.") from None
     # Rejects symlinks that point outside the reports folder.
     if resolved.parent != reports_dir or not resolved.is_file():
         raise ReportError("Report not found. Use list_reports to see what exists.")
