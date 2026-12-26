@@ -46,3 +46,46 @@ def test_the_workflow_runs_the_tests_from_the_locked_dependencies():
     text = "\n".join(p.read_text() for p in WORKFLOWS)
     assert "uv sync --locked" in text
     assert "uv run pytest" in text
+
+
+# ---- step 1b: security scans in CI ------------------------------------------------
+
+def all_text():
+    return "\n".join(p.read_text() for p in WORKFLOWS)
+
+
+def test_every_checkout_drops_the_token():
+    text = all_text()
+    assert text.count("actions/checkout@") == text.count("persist-credentials: false")
+
+
+def test_downloaded_tools_are_pinned_and_checksum_verified():
+    text = all_text()
+    downloads = len(re.findall(r"\bcurl\b", text))
+    assert downloads >= 2  # gitleaks and trivy
+    assert text.count("sha256sum --check --strict") >= downloads
+    for name in ("GITLEAKS_SHA256", "TRIVY_SHA256"):
+        assert re.search(rf"{name}:\s*[0-9a-f]{{64}}\b", text), f"{name} must be a full SHA-256"
+    for name in ("GITLEAKS_VERSION", "TRIVY_VERSION"):
+        assert re.search(rf"{name}:\s*\d+\.\d+\.\d+\b", text), f"{name} must be an exact version"
+
+
+def test_the_whole_git_history_is_scanned_for_secrets_and_values_are_never_printed():
+    text = all_text()
+    assert re.search(r'gitleaks"? git\b', text) and "fetch-depth: 0" in text
+    command = next(line for line in text.splitlines() if re.search(r'gitleaks"? git\b', line))
+    assert "--redact" in command  # run logs can become public: never print a secret value
+    assert "--exit-code 1" in command  # a leak must fail the build
+
+
+def test_dependency_scan_fails_the_build_on_serious_fixable_problems():
+    text = all_text()
+    assert "trivy" in text.lower()
+    assert "--severity HIGH,CRITICAL" in text
+    assert "--ignore-unfixed" in text
+
+
+def test_scan_jobs_stay_read_only_and_never_use_secrets():
+    text = all_text()
+    assert "secrets." not in text
+    assert "${{ github.event" not in text  # untrusted event text must never reach a shell
