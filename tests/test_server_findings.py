@@ -14,9 +14,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FORBIDDEN = ["FIXTURE-NOT-A-REAL-SECRET", "sample.author@example.com", "Sample Author"]
 
 
-async def session_calls(tmp_path, calls, enabled=None):
+async def session_calls(tmp_path, calls, enabled=None, extra_reports=None):
     reports_dir = tmp_path / "reports"
     reports_dir.mkdir()
+    for name, content in (extra_reports or {}).items():
+        (reports_dir / name).write_text(json.dumps(content))
     for name in ("trivy-sample.json", "gitleaks-sample.json", "trivy-requests-sample.json"):
         shutil.copy(ROOT / "sample_reports" / name, reports_dir)
     audit_log = tmp_path / "audit.jsonl"
@@ -149,3 +151,43 @@ def test_overview_and_actions_in_the_real_tool_output(tmp_path):
     ]
     assert package["actions"][0]["covers"] == 5
     assert package["overview"].startswith("Found 5 issues")
+
+
+def test_summary_mode_leaves_out_the_long_upgrade_table_but_guided_keeps_it(tmp_path):
+    (summary, guided), _ = asyncio.run(
+        session_calls(
+            tmp_path,
+            [
+                ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "summary"}),
+                ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "guided"}),
+            ],
+        )
+    )
+    short = body(summary)
+    assert "suggested_upgrades" not in short and "upgrade_note" not in short
+    assert short["actions"][0]["action"] == "Upgrade requests from 2.19.0 to 2.33.0 or later."
+    assert "suggested_upgrades" in body(guided)
+
+
+def test_a_major_version_jump_reaches_the_action_through_the_real_tool(tmp_path):
+    report = {
+        "SchemaVersion": 2,
+        "Results": [{
+            "Target": "requirements.txt",
+            "Vulnerabilities": [{
+                "VulnerabilityID": "CVE-2099-1111", "PkgName": "oldlib",
+                "InstalledVersion": "1.9.0", "FixedVersion": "2.0.1",
+                "Severity": "HIGH", "Title": "fixture",
+            }],
+        }],
+    }
+    (result,), _ = asyncio.run(
+        session_calls(
+            tmp_path,
+            [("get_findings", {"report_name": "major.json", "detail": "summary"})],
+            extra_reports={"major.json": report},
+        )
+    )
+    action = body(result)["actions"][0]["action"]
+    assert action.startswith("Upgrade oldlib from 1.9.0 to 2.0.1 or later.")
+    assert "major version change" in action

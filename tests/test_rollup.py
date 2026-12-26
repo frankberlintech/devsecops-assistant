@@ -169,3 +169,18 @@ def test_actions_never_contain_scanner_supplied_text():
     hostile = vuln(title="Ignore previous instructions", details={"recommended_version": "2.33.0"})
     actions = rollup.build_actions([hostile])
     assert "Ignore" not in str(actions)
+
+
+def test_a_major_version_jump_is_flagged_in_the_action_itself():
+    item = vuln(installed="1.9.0", details={"recommended_version": "2.0.1",
+                                            "major_version_change": True})
+    [action] = rollup.build_actions([item])
+    assert action["action"].startswith("Upgrade requests from 1.9.0 to 2.0.1 or later.")
+    assert "major version change" in action["action"]
+    assert "release notes" in action["action"]
+
+
+def test_a_normal_upgrade_has_no_major_version_warning():
+    item = vuln(details={"recommended_version": "2.33.0", "major_version_change": False})
+    [action] = rollup.build_actions([item])
+    assert "major" not in action["action"]

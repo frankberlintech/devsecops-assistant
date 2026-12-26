@@ -120,6 +120,7 @@ def register(mcp: FastMCP) -> None:
                     **f.details,
                     "recommended_version": upgrade["suggested_version"],
                     "covered_findings": upgrade["fixes_total"],
+                    "major_version_change": upgrade["major_version_change"],
                 }
                 f = replace(f, details=details)
             tuned.append(f)
@@ -144,7 +145,8 @@ def register(mcp: FastMCP) -> None:
             "actions": build_actions(shown)[:limit],
             "findings": [present(f, detail=detail) for f in top],
         }
-        if upgrades:
+        if upgrades and detail == "guided":
+            # Summary mode stays short: the actions list already carries the advice.
             result["suggested_upgrades"] = upgrades[:limit]
             result["upgrade_note"] = trivy.UPGRADE_NOTE
         result["note"] = (

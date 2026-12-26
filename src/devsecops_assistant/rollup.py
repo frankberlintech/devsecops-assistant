@@ -136,6 +136,11 @@ def build_actions(findings: list[Finding]) -> list[dict[str, Any]]:
                 text = f"Upgrade {package} from {installed} to {recommended} or later."
                 if not installed:
                     text = f"Upgrade {package} to {recommended} or later."
+                if first.details.get("major_version_change") is True:
+                    text += (
+                        " This is a major version change, so read the release notes "
+                        "before upgrading."
+                    )
             elif first.fix_available:
                 text = (
                     f"Upgrade {package} to the newest fixed version listed in its findings; "
