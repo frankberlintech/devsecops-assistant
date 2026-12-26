@@ -12,6 +12,7 @@ from .. import adapters
 from ..audit import write_audit
 from ..config import MAX_LIMIT, get_settings
 from ..findings import count_findings, present, sort_findings
+from ..rollup import build_actions, merge_findings, overview
 from ..registry import SCANNERS
 from ..scanners import trivy
 from ..scanners.common import SEVERITY_RANK, ReportError, resolve_report
@@ -122,7 +123,8 @@ def register(mcp: FastMCP) -> None:
                 }
                 f = replace(f, details=details)
             tuned.append(f)
-        items = tuned
+        raw_total = len(tuned)
+        items = merge_findings(tuned)  # the same issue in several places counts once
 
         ordered = sort_findings(items)
         min_rank = SEVERITY_RANK[min_severity]
@@ -131,12 +133,15 @@ def register(mcp: FastMCP) -> None:
         result: dict[str, Any] = {
             "report": path.name,
             "scanner": scanner,
-            "total_findings": len(items),
+            "overview": overview(scanner, raw_total, items),
+            "total_findings": raw_total,
+            "unique_findings": len(items),
             "counts": count_findings(items),
             "min_severity": min_severity,
             "matching_findings": len(shown),
             "returned": len(top),
             "detail": detail,
+            "actions": build_actions(shown)[:limit],
             "findings": [present(f, detail=detail) for f in top],
         }
         if upgrades:

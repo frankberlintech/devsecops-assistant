@@ -135,6 +135,10 @@ def explain(finding: Finding) -> dict[str, Any]:
             "Apply the fix the rule suggests, then run the scan again.",
         ]
 
+    occurrences = finding.details.get("occurrences")
+    if isinstance(occurrences, int) and occurrences > 1:
+        headline += f" (found in {occurrences} places)"
+
     return {
         "headline": headline,
         "why_it_matters": f"{_CATEGORY_WHY[finding.category]} {_SEVERITY_MEANING[finding.severity]}",
@@ -154,6 +158,7 @@ def present(finding: Finding, *, detail: str = "guided") -> dict[str, Any]:
         "scanner": finding.scanner,
         "id": finding.id,
         "location": finding.location,
+        "occurrences": finding.details.get("occurrences", 1),
         "headline": text["headline"],
     }
     if detail == "guided":

@@ -65,7 +65,8 @@ def test_new_tools_with_everything_enabled(tmp_path):
     text = secrets.content[0].text
     leaks = body(secrets)
     assert leaks["scanner"] == "gitleaks" and leaks["total_findings"] == 3
-    assert leaks["counts"]["by_priority"]["do_first"] == 3
+    assert leaks["unique_findings"] == 2  # two of the three results are the same rule in one file
+    assert leaks["counts"]["by_priority"]["do_first"] == 2
     assert leaks["findings"][0]["what_to_do"][0].lower().startswith("revoke")
     assert not any(bad in text for bad in FORBIDDEN)
 
@@ -121,3 +122,30 @@ def test_a_disabled_scanner_is_listed_as_off_and_its_reports_are_refused(tmp_pat
     assert menu == {"trivy": True, "gitleaks": False}
     assert refused.isError and "turned off" in refused.content[0].text
     assert not allowed.isError
+
+
+def test_overview_and_actions_in_the_real_tool_output(tmp_path):
+    (leaks, requests_out), _ = asyncio.run(
+        session_calls(
+            tmp_path,
+            [
+                ("get_findings", {"report_name": "gitleaks-sample.json", "detail": "summary"}),
+                ("get_findings", {"report_name": "trivy-requests-sample.json", "detail": "summary"}),
+            ],
+        )
+    )
+    secrets = body(leaks)
+    assert secrets["total_findings"] == 3 and secrets["unique_findings"] == 2
+    assert "1 was a repeat" in secrets["overview"]
+    assert len(secrets["actions"]) == 2
+    assert not any(bad in leaks.content[0].text for bad in FORBIDDEN)
+    merged = [x for x in secrets["findings"] if x["location"] == "app/config.py"]
+    assert merged and merged[0]["occurrences"] == 2
+
+    package = body(requests_out)
+    assert package["unique_findings"] == 5
+    assert [a["action"] for a in package["actions"]] == [
+        "Upgrade requests from 2.19.0 to 2.33.0 or later."
+    ]
+    assert package["actions"][0]["covers"] == 5
+    assert package["overview"].startswith("Found 5 issues")

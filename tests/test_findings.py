@@ -138,7 +138,7 @@ def test_identifiers_in_the_headline_are_capped():
 
 def test_summary_mode_is_compact():
     out = f.present(make(), detail="summary")
-    assert set(out) == {"priority", "severity", "category", "scanner", "id", "location", "headline"}
+    assert set(out) == {"priority", "severity", "category", "scanner", "id", "location", "occurrences", "headline"}
 
 
 def test_guided_mode_adds_explanations_and_keeps_scanner_text_separate():
