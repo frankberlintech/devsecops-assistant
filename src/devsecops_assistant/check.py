@@ -29,7 +29,7 @@ from typing import Any
 
 from .analysis import Analysis, analyze_report
 from .findings import Finding, count_findings, present, sort_findings
-from .registry import parse_enabled
+from .registry import SCANNERS, parse_enabled
 from .rollup import build_actions, overview
 from .scanners.common import SEVERITY_RANK, ReportError, clean_text, resolve_report
 
@@ -55,6 +55,7 @@ class Outcome:
     code: int
     fail_on: str
     allow_secrets: bool
+    required: tuple[str, ...] = ()
     blocking: int = 0
     reports: list[ReportResult] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -89,12 +90,37 @@ def _read_folder(folder: Path, enabled: frozenset[str]) -> tuple[dict[str, Analy
     return results, errors
 
 
-def _evaluate(folder_arg: str, fail_on: str, allow_secrets: bool) -> Outcome:
+def _parse_required(value: str | None) -> tuple[str, ...]:
+    """The --require list as sorted scanner names. Raises ValueError if it is unusable."""
+    if value is None:
+        return ()
+    names = {part.strip().lower() for part in value.split(",") if part.strip()}
+    if not names:
+        raise ValueError("--require is empty. Name at least one scanner, or leave it out.")
+    unknown = sorted(names - set(SCANNERS))
+    if unknown:
+        shown = ", ".join(clean_text(name)[:40] for name in unknown)
+        available = ", ".join(sorted(SCANNERS))
+        raise ValueError(f"--require names unknown scanner(s): {shown}. Available: {available}.")
+    return tuple(sorted(names))
+
+
+def _evaluate(
+    folder_arg: str, fail_on: str, allow_secrets: bool, require: str | None = None
+) -> Outcome:
     outcome = Outcome(code=ERROR, fail_on=fail_on, allow_secrets=allow_secrets)
     try:
         enabled = parse_enabled(os.environ.get("ENABLED_SCANNERS"))
+        outcome.required = _parse_required(require)
     except ValueError as error:
         outcome.errors = [f"Setup problem: {error}"]
+        return outcome
+    off = [name for name in outcome.required if name not in enabled]
+    if off:
+        outcome.errors = [
+            f"Required scanner {name} is turned off. Ask an administrator to enable it."
+            for name in off
+        ]
         return outcome
 
     folder = Path(folder_arg).expanduser()
@@ -103,6 +129,13 @@ def _evaluate(folder_arg: str, fail_on: str, allow_secrets: bool) -> Outcome:
         return outcome
 
     results, errors = _read_folder(folder.resolve(), enabled)
+    found = {analysed.scanner for analysed in results.values()}
+    errors += [
+        f"Required scanner {name} has no report in the folder. "
+        "Did its pipeline step run and save its report?"
+        for name in outcome.required
+        if name not in found
+    ]
     if errors:
         outcome.errors = errors
         return outcome
@@ -138,6 +171,7 @@ def render_text(outcome: Outcome) -> str:
     lines = [
         "RESULT: FAIL" if outcome.code == FAIL else "RESULT: PASS",
         f"Policy: {outcome.policy}",
+        *([f"Required scanners: {', '.join(outcome.required)}."] if outcome.required else []),
         f"Reports checked: {len(outcome.reports)}. Blocking findings: {outcome.blocking}.",
     ]
     for report in outcome.reports:
@@ -162,6 +196,8 @@ def render_markdown(outcome: Outcome) -> str:
         lines += [f"- {_md(line)}" for line in outcome.errors]
         return "\n".join(lines) + "\n"
     lines.append(f"Policy: {_md(outcome.policy)}")
+    if outcome.required:
+        lines += ["", f"Required scanners: {_md(', '.join(outcome.required))}."]
     lines.append("")
     lines.append(f"Reports checked: {len(outcome.reports)}. Blocking findings: {outcome.blocking}.")
     for report in outcome.reports:
@@ -180,7 +216,11 @@ def render_json(outcome: Outcome) -> str:
         "schema_version": JSON_SCHEMA_VERSION,
         "result": _RESULT_WORD[outcome.code],
         "exit_code": outcome.code,
-        "policy": {"fail_on": outcome.fail_on, "allow_secrets": outcome.allow_secrets},
+        "policy": {
+            "fail_on": outcome.fail_on,
+            "allow_secrets": outcome.allow_secrets,
+            "required": list(outcome.required),
+        },
         "blocking_findings": outcome.blocking,
         "reports": [
             {
@@ -240,6 +280,13 @@ def main(argv: list[str]) -> int:
         "By default any secret fails the build.",
     )
     parser.add_argument(
+        "--require",
+        metavar="SCANNERS",
+        help="comma-separated scanners that must have a report, for example "
+        "trivy,gitleaks. A missing report is an error, so a pipeline that stops "
+        "running a scanner cannot pass.",
+    )
+    parser.add_argument(
         "--summary",
         metavar="FILE",
         help="add a Markdown summary to FILE (for example $GITHUB_STEP_SUMMARY)",
@@ -247,7 +294,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--json", metavar="FILE", help="write the result to FILE as JSON")
     args = parser.parse_args(argv)
 
-    outcome = _evaluate(args.folder, args.fail_on, args.allow_secrets)
+    outcome = _evaluate(args.folder, args.fail_on, args.allow_secrets, args.require)
     problems = _write_outputs(outcome, args.summary, args.json)
     if problems:
         outcome = Outcome(

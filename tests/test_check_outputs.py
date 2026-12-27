@@ -147,7 +147,7 @@ def test_the_json_file_has_the_result_exit_code_policy_and_reports(tmp_path, cap
     assert data["schema_version"] == 1
     assert data["result"] == "fail"
     assert data["exit_code"] == 1
-    assert data["policy"] == {"fail_on": "HIGH", "allow_secrets": False}
+    assert data["policy"] == {"fail_on": "HIGH", "allow_secrets": False, "required": []}
     assert data["blocking_findings"] == 3
     assert data["errors"] == []
     assert [r["name"] for r in data["reports"]] == [
@@ -197,7 +197,7 @@ def test_the_json_records_the_limits_that_were_used(tmp_path, capsys, monkeypatc
     out_file = tmp_path / "result.json"
     run(capsys, monkeypatch, folder, "--fail-on", "critical", "--allow-secrets", "--json", out_file)
     data = json.loads(out_file.read_text())
-    assert data["policy"] == {"fail_on": "CRITICAL", "allow_secrets": True}
+    assert data["policy"] == {"fail_on": "CRITICAL", "allow_secrets": True, "required": []}
     assert data["result"] == "pass"
 
 
