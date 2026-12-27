@@ -2,18 +2,17 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from typing import Annotated, Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from pydantic import Field
 
-from .. import adapters
+from ..analysis import analyze_report
 from ..audit import write_audit
 from ..config import MAX_LIMIT, get_settings
 from ..findings import count_findings, present, sort_findings
 from ..registry import SCANNERS
-from ..rollup import build_actions, merge_findings, overview
+from ..rollup import build_actions, overview
 from ..scanners import trivy
 from ..scanners.common import SEVERITY_RANK, ReportError, resolve_report
 from .vulnerabilities import READ_ONLY
@@ -80,7 +79,7 @@ def register(mcp: FastMCP) -> None:
         }
         try:
             path = resolve_report(settings.reports_dir, report_name)
-            scanner, items = adapters.read_findings(path, settings.enabled_scanners)
+            analyzed = analyze_report(path, settings.enabled_scanners)
         except ReportError as error:
             write_audit(
                 settings.audit_log_path,
@@ -91,41 +90,12 @@ def register(mcp: FastMCP) -> None:
             )
             raise
 
-        vulnerabilities = [
-            {
-                "id": f.id,
-                "severity": f.severity,
-                "package": f.details.get("package", ""),
-                "installed_version": f.details.get("installed_version", ""),
-                "fixed_version": f.details.get("fixed_version"),
-                "target": f.location,
-            }
-            for f in items
-            if f.category == "vulnerability"
-        ]
-        upgrades = trivy.suggest_upgrades(vulnerabilities, limit=max(len(vulnerabilities), 1))
-        by_package = {
-            (u["target"], u["package"], u["installed_version"]): u
-            for u in upgrades
-            if u["status"] == "ok"
-        }
-        # Every finding recommends the one version that fixes its whole package.
-        tuned = []
-        for f in items:
-            upgrade = by_package.get(
-                (f.location, f.details.get("package", ""), f.details.get("installed_version", ""))
-            )
-            if f.category == "vulnerability" and upgrade and f.fix_available:
-                details = {
-                    **f.details,
-                    "recommended_version": upgrade["suggested_version"],
-                    "covered_findings": upgrade["fixes_total"],
-                    "major_version_change": upgrade["major_version_change"],
-                }
-                f = replace(f, details=details)
-            tuned.append(f)
-        raw_total = len(tuned)
-        items = merge_findings(tuned)  # the same issue in several places counts once
+        scanner, raw_total, items, upgrades = (
+            analyzed.scanner,
+            analyzed.raw_total,
+            analyzed.findings,
+            analyzed.upgrades,
+        )
 
         ordered = sort_findings(items)
         min_rank = SEVERITY_RANK[min_severity]
