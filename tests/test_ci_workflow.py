@@ -107,3 +107,9 @@ def test_the_quality_tools_have_strict_settings_in_the_repository():
     assert "strict = True" in (ROOT / "mypy.ini").read_text()
     ruff = (ROOT / "ruff.toml").read_text()
     assert '"S"' in ruff  # security rules stay switched on
+
+
+def test_the_lint_job_checks_the_shell_scripts():
+    lint = re.search(r"(?ms)^  lint:\s*$(.*?)(?=^  [a-z-]+:\s*$|\Z)", all_text())
+    assert lint, "no lint job"
+    assert re.search(r"shellcheck\b[^\n]*scripts/", lint.group(1))

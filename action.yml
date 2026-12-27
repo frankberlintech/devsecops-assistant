@@ -1,0 +1,51 @@
+name: DevSecOps assistant check
+description: >-
+  Read scan reports (Trivy and gitleaks JSON files) saved in a folder, then pass or fail
+  the pipeline. A missing, unreadable or unknown report is an error, never a pass.
+  This Action does not run the scanners. Your own steps run them and save their reports.
+
+inputs:
+  reports:
+    description: Folder that holds the scan reports (.json files). Required.
+    required: true
+  fail-on:
+    description: Fail when a finding is at or above this severity (low, medium, high or critical).
+    required: false
+    default: high
+  require:
+    description: Comma-separated scanners that must have a report, for example trivy,gitleaks.
+    required: false
+    default: ""
+  allow-secrets:
+    description: Set to true so a leaked secret does not fail the build. It is still reported.
+    required: false
+    default: "false"
+  summary:
+    description: Add a Markdown summary to the job summary page (true or false).
+    required: false
+    default: "true"
+  sarif-file:
+    description: Write every finding to this file as SARIF 2.1.0. Nothing is written on an error.
+    required: false
+    default: ""
+  json-file:
+    description: Write the result to this file as JSON.
+    required: false
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+    - name: Check the scan reports
+      shell: bash
+      env:
+        INPUT_REPORTS: ${{ inputs.reports }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_REQUIRE: ${{ inputs.require }}
+        INPUT_ALLOW_SECRETS: ${{ inputs.allow-secrets }}
+        INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
+        INPUT_JSON_FILE: ${{ inputs.json-file }}
+      run: bash "$GITHUB_ACTION_PATH/scripts/action-check.sh"
