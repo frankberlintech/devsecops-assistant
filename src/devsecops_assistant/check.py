@@ -13,22 +13,28 @@ An error is never reported as clean (decision 0006). The command needs no settin
 file and no model, writes no audit log, and prints only our own reviewed wording
 (never the scanner's free text, never secret values).
 
-Optional files: --summary appends Markdown (for a CI job summary page) and --json
-writes a machine-readable result. Both are built from the same result as the screen.
+Optional files: --summary appends Markdown (for a CI job summary page), --json writes
+a machine-readable result, and --sarif writes the findings in SARIF 2.1.0 (for GitHub's
+Security tab). All are built from the same result as the screen. A SARIF file is never
+written when the check errors, because an empty one would read as "nothing found".
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
 from dataclasses import dataclass, field
+from importlib.metadata import PackageNotFoundError
+from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from .analysis import Analysis, analyze_report
-from .findings import Finding, count_findings, present, sort_findings
+from .findings import Finding, count_findings, explain, present, priority, sort_findings
 from .registry import SCANNERS, parse_enabled
 from .rollup import build_actions, overview
 from .scanners.common import SEVERITY_RANK, ReportError, clean_text, resolve_report
@@ -37,6 +43,19 @@ PASS, FAIL, ERROR = 0, 1, 2
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MAX_ACTIONS_PER_REPORT = 5
 JSON_SCHEMA_VERSION = 1
+SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
+SARIF_MAX_RESULTS = 5000  # GitHub keeps the top 5,000 results of a run, by severity
+SARIF_FINGERPRINT = "devsecopsAssistant/v1"
+_SARIF_LEVEL = {"CRITICAL": "error", "HIGH": "error", "MEDIUM": "warning"}  # the rest: note
+# GitHub's bands: over 9.0 critical, 7.0-8.9 high, 4.0-6.9 medium, 0.1-3.9 low.
+_SARIF_SCORE = {"CRITICAL": "9.5", "HIGH": "8.0", "MEDIUM": "5.0", "LOW": "2.0"}
+_CATEGORY_NAME = {
+    "vulnerability": "Known vulnerability",
+    "secret": "Leaked secret",
+    "misconfiguration": "Risky configuration",
+    "code_issue": "Possible code flaw",
+}
+_LINE_SUFFIX = re.compile(r"[0-9]{1,9}")
 _PRIORITY_LABEL = {"do_first": "Do first", "do_soon": "Do soon", "plan": "Plan"}
 _RESULT_WORD = {PASS: "pass", FAIL: "fail", ERROR: "error"}
 # Characters that mean something in Markdown. Scanned text must never act on them.
@@ -240,7 +259,125 @@ def render_json(outcome: Outcome) -> str:
     return json.dumps(data, indent=2) + "\n"
 
 
-def _write_outputs(outcome: Outcome, summary: str | None, json_file: str | None) -> list[str]:
+def _sarif_path(location: str) -> tuple[str, int | None] | None:
+    """A repository-relative path and optional line from a finding's location.
+
+    Scanner output is untrusted, so anything that could point outside the repository
+    (absolute paths, `..`, a URL scheme, a drive letter, backslashes) gives None.
+    """
+    path, line = location, None
+    head, separator, tail = location.rpartition(":")
+    if separator and _LINE_SUFFIX.fullmatch(tail) and int(tail) > 0:
+        path, line = head, int(tail)
+    if not path or "\\" in path or ":" in path:
+        return None
+    # An empty segment also catches absolute paths ("/etc/x") and "a//b".
+    if any(part in ("", "..") for part in path.split("/")):
+        return None
+    return quote(path, safe="/"), line
+
+
+def _tool_version() -> str:
+    try:
+        return package_version("devsecops-assistant")
+    except PackageNotFoundError:
+        return "0+unknown"
+
+
+def _fingerprint(finding: Finding) -> str:
+    parts = (
+        finding.scanner,
+        finding.category,
+        finding.id,
+        finding.location,
+        str(finding.details.get("package", "")),
+        str(finding.details.get("installed_version", "")),
+    )
+    return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
+
+
+def render_sarif(outcome: Outcome, max_results: int = SARIF_MAX_RESULTS) -> str:
+    """Every finding as SARIF 2.1.0, most urgent first, in our own reviewed wording."""
+    every = sort_findings([f for report in outcome.reports for f in report.analysis.findings])
+    kept = every[:max_results]
+
+    # Per rule id, the first finding. The list is sorted most urgent first, so that is
+    # also the most severe one, and it gives the rule its level and score.
+    top: dict[str, Finding] = {}
+    for finding in kept:
+        top.setdefault(finding.id or "unknown-rule", finding)
+    order = list(top)
+
+    rules = []
+    for rule_id in order:
+        finding = top[rule_id]
+        properties: dict[str, Any] = {"tags": ["security", finding.category]}
+        if finding.severity in _SARIF_SCORE:
+            properties["security-severity"] = _SARIF_SCORE[finding.severity]
+        rules.append(
+            {
+                "id": rule_id,
+                "shortDescription": {"text": f"{_CATEGORY_NAME[finding.category]}: {rule_id}"},
+                "fullDescription": {"text": explain(finding)["why_it_matters"]},
+                "defaultConfiguration": {"level": _SARIF_LEVEL.get(finding.severity, "note")},
+                "properties": properties,
+            }
+        )
+
+    results = []
+    without_location = 0
+    for finding in kept:
+        rule_id = finding.id or "unknown-rule"
+        text = explain(finding)
+        result: dict[str, Any] = {
+            "ruleId": rule_id,
+            "ruleIndex": order.index(rule_id),
+            "level": _SARIF_LEVEL.get(finding.severity, "note"),
+            "message": {"text": f"{text['headline']}. {' '.join(text['what_to_do'])}"},
+            "properties": {
+                "scanner": finding.scanner,
+                "category": finding.category,
+                "priority": priority(finding),
+            },
+            "partialFingerprints": {SARIF_FINGERPRINT: _fingerprint(finding)},
+        }
+        placed = _sarif_path(finding.location)
+        if placed is None:
+            without_location += 1
+        else:
+            uri, line = placed
+            physical: dict[str, Any] = {"artifactLocation": {"uri": uri}}
+            if line is not None:
+                physical["region"] = {"startLine": line}
+            result["locations"] = [{"physicalLocation": physical}]
+        results.append(result)
+
+    data = {
+        "$schema": SARIF_SCHEMA,
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "devsecops-assistant",
+                        "version": _tool_version(),
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+                "properties": {
+                    "resultsOmitted": len(every) - len(kept),
+                    "resultsWithoutLocation": without_location,
+                },
+            }
+        ],
+    }
+    return json.dumps(data, indent=2) + "\n"
+
+
+def _write_outputs(
+    outcome: Outcome, summary: str | None, json_file: str | None, sarif: str | None = None
+) -> list[str]:
     """Write the optional files. Returns problems, never raises."""
     problems: list[str] = []
     try:
@@ -254,6 +391,12 @@ def _write_outputs(outcome: Outcome, summary: str | None, json_file: str | None)
             Path(json_file).expanduser().write_text(render_json(outcome), encoding="utf-8")
     except OSError:
         problems.append("The JSON file could not be written.")
+    try:
+        # An error writes no SARIF: an empty file would tell GitHub every alert is fixed.
+        if sarif and outcome.code != ERROR:
+            Path(sarif).expanduser().write_text(render_sarif(outcome), encoding="utf-8")
+    except OSError:
+        problems.append("The SARIF file could not be written.")
     return problems
 
 
@@ -292,10 +435,16 @@ def main(argv: list[str]) -> int:
         help="add a Markdown summary to FILE (for example $GITHUB_STEP_SUMMARY)",
     )
     parser.add_argument("--json", metavar="FILE", help="write the result to FILE as JSON")
+    parser.add_argument(
+        "--sarif",
+        metavar="FILE",
+        help="write every finding to FILE as SARIF 2.1.0 (for GitHub's Security tab). "
+        "Nothing is written when the check errors.",
+    )
     args = parser.parse_args(argv)
 
     outcome = _evaluate(args.folder, args.fail_on, args.allow_secrets, args.require)
-    problems = _write_outputs(outcome, args.summary, args.json)
+    problems = _write_outputs(outcome, args.summary, args.json, args.sarif)
     if problems:
         outcome = Outcome(
             code=ERROR,
