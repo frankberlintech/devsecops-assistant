@@ -20,7 +20,7 @@ import os
 from pathlib import Path
 
 from .analysis import Analysis, analyze_report
-from .findings import sort_findings
+from .findings import Finding, sort_findings
 from .registry import parse_enabled
 from .rollup import build_actions, overview
 from .scanners.common import SEVERITY_RANK, ReportError, clean_text, resolve_report
@@ -77,6 +77,12 @@ def main(argv: list[str]) -> int:
         + ", ".join(s.lower() for s in SEVERITIES)
         + " (default: high)",
     )
+    parser.add_argument(
+        "--allow-secrets",
+        action="store_true",
+        help="do not fail the build because of leaked secrets (they are still reported). "
+        "By default any secret fails the build.",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -93,15 +99,21 @@ def main(argv: list[str]) -> int:
         return _print_errors(errors)
 
     limit = SEVERITY_RANK[args.fail_on]
-    blocking = sum(
-        1
-        for analysed in results.values()
-        for finding in analysed.findings
-        if SEVERITY_RANK[finding.severity] >= limit
-    )
+
+    def blocks(finding: Finding) -> bool:
+        if finding.category == "secret":
+            return not args.allow_secrets  # a leaked secret fails the build unless allowed
+        return SEVERITY_RANK[finding.severity] >= limit
+
+    blocking = sum(1 for analysed in results.values() for f in analysed.findings if blocks(f))
     verdict = FAIL if blocking else PASS
     print("RESULT: FAIL" if verdict else "RESULT: PASS")
-    print(f"Policy: fail when any finding is {args.fail_on} or above.")
+    policy = f"Policy: fail when any finding is {args.fail_on} or above"
+    if args.allow_secrets:
+        policy += " (secrets do not fail the build because --allow-secrets was given)."
+    else:
+        policy += ", and when any secret is found."
+    print(policy)
     print(f"Reports checked: {len(results)}. Blocking findings: {blocking}.")
     for name, analysed in results.items():
         print()

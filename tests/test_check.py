@@ -89,6 +89,56 @@ def test_the_output_says_which_limit_was_used(tmp_path, capsys, monkeypatch):
     assert "MEDIUM" in out
 
 
+# ---- secrets: fail by default, allowed only on purpose ---------------------------
+
+
+def test_a_leaked_secret_fails_even_when_the_limit_is_critical(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, "gitleaks-sample.json")  # secrets are rated HIGH
+    code, out = run(capsys, monkeypatch, folder, "--fail-on", "critical")
+    assert code == 1
+    assert "Blocking findings: 2." in out  # the two merged secret findings
+
+
+def test_allow_secrets_lets_a_secret_through_on_purpose(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, "gitleaks-sample.json")
+    code, out = run(capsys, monkeypatch, folder, "--allow-secrets")
+    assert code == 0
+    assert "Blocking findings: 0." in out
+
+
+def test_allow_secrets_does_not_excuse_vulnerabilities(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, "trivy-requests-sample.json")  # HIGH vulnerability
+    assert run(capsys, monkeypatch, folder, "--allow-secrets")[0] == 1
+
+
+def test_allow_secrets_with_a_secret_and_a_vulnerability_still_fails(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, "gitleaks-sample.json", "trivy-requests-sample.json")
+    code, out = run(capsys, monkeypatch, folder, "--allow-secrets")
+    assert code == 1
+    assert "Blocking findings: 1." in out  # only the vulnerability
+
+
+def test_the_policy_line_says_secrets_fail_by_default(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, extra={"clean.json": CLEAN_TRIVY})
+    _, out = run(capsys, monkeypatch, folder)
+    policy = next(line for line in out.splitlines() if line.startswith("Policy:"))
+    assert "secret" in policy.lower()
+    assert "--allow-secrets" not in policy
+
+
+def test_the_policy_line_says_when_secrets_are_allowed(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, extra={"clean.json": CLEAN_TRIVY})
+    _, out = run(capsys, monkeypatch, folder, "--allow-secrets")
+    policy = next(line for line in out.splitlines() if line.startswith("Policy:"))
+    assert "--allow-secrets" in policy
+
+
+def test_an_allowed_secret_is_still_reported_with_its_action(tmp_path, capsys, monkeypatch):
+    folder = folder_with(tmp_path, "gitleaks-sample.json")
+    _, out = run(capsys, monkeypatch, folder, "--allow-secrets")
+    assert "Rotate the secret found in deploy/settings.py" in out
+
+
 # ---- several reports -------------------------------------------------------------
 
 
