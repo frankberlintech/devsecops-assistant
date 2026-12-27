@@ -11,5 +11,8 @@ Short notes on the important decisions behind this project: what we faced, what 
 | [0005](0005-one-common-finding-shape.md) | One common finding shape, one adapter per scanner | Accepted |
 | [0006](0006-unknown-or-malformed-reports-are-errors.md) | Unknown or malformed reports are errors, never clean | Accepted |
 | [0007](0007-no-defectdojo-integration-for-now.md) | No DefectDojo integration for now | Accepted |
+| [0008](0008-cover-every-pipeline-tool-not-only-scanners.md) | Cover every pipeline tool, not only scanners | Accepted |
+| [0009](0009-reports-arrive-as-files-in-a-folder.md) | Reports arrive as files in a folder | Accepted |
+| [0010](0010-pipeline-mode-with-exit-codes.md) | Pipeline mode with a command, exit codes and fixed outputs | Accepted |
 
 New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.
