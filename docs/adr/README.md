@@ -15,5 +15,6 @@ Short notes on the important decisions behind this project: what we faced, what 
 | [0009](0009-reports-arrive-as-files-in-a-folder.md) | Reports arrive as files in a folder | Accepted |
 | [0010](0010-pipeline-mode-with-exit-codes.md) | Pipeline mode with a command, exit codes and fixed outputs | Accepted |
 | [0011](0011-protect-the-main-branch.md) | Protect the main branch | Accepted |
+| [0012](0012-sarif-output-for-the-security-tab.md) | SARIF output for the Security tab | Accepted |
 
 New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.
