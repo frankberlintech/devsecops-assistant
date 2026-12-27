@@ -132,3 +132,7 @@ Nwaeke Frank ([@frankberlintech](https://github.com/frankberlintech))
 ## Design decisions
 
 Why the project is built this way is recorded in [docs/adr](docs/adr/README.md).
+
+## Secure pipeline guide
+
+Ideas for making any CI/CD pipeline safer, with where each one appears in this project's own pipeline: [docs/secure-pipeline.md](docs/secure-pipeline.md).
