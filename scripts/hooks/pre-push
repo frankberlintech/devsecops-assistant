@@ -1,0 +1,33 @@
+#!/bin/sh
+# Refuse a direct push to master or main (decision 0011).
+#
+# Git runs this before every push and sends one line per branch or tag being pushed:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# We look only at the remote ref, because that is what the push would change.
+# Turn it on once per clone with: sh scripts/install-hooks.sh
+
+set -eu
+
+refused=""
+while read -r _local_ref _local_sha remote_ref _remote_sha; do
+    case "$remote_ref" in
+        refs/heads/master | refs/heads/main)
+            refused="$remote_ref"
+            ;;
+        *) ;;
+    esac
+done
+
+if [ -n "$refused" ]; then
+    branch="${refused#refs/heads/}"
+    {
+        echo "Push refused: this project does not accept direct pushes to '$branch'."
+        echo "Work on a branch and open a pull request instead:"
+        echo "  git switch -c my-change"
+        echo "  git push -u origin my-change"
+        echo "Then open the pull request on GitHub and merge it when the checks are green."
+    } >&2
+    exit 1
+fi
+
+exit 0
