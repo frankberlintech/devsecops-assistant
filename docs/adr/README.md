@@ -16,5 +16,6 @@ Short notes on the important decisions behind this project: what we faced, what 
 | [0010](0010-pipeline-mode-with-exit-codes.md) | Pipeline mode with a command, exit codes and fixed outputs | Accepted |
 | [0011](0011-protect-the-main-branch.md) | Protect the main branch | Accepted |
 | [0012](0012-sarif-output-for-the-security-tab.md) | SARIF output for the Security tab | Accepted |
+| [0013](0013-a-reusable-github-action.md) | A reusable GitHub Action | Accepted |
 
 New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.

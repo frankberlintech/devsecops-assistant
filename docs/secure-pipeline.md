@@ -78,7 +78,7 @@ A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses
 
 **How.** Run a linter with security rules, a formatter in check mode, and a strict type checker. Make all of them fail the build.
 
-**In our CI.** Job `lint` runs `ruff check .`, `ruff format --check .` and `mypy`, with the security rules (`S`) switched on in `ruff.toml`.
+**In our CI.** Job `lint` runs `ruff check .`, `ruff format --check .` and `mypy`, with the security rules (`S`) switched on in `ruff.toml`. It also runs `shellcheck` on the shell scripts, where a quoting mistake can become a security hole.
 
 ### 10. Put a time limit on every job
 
@@ -102,7 +102,7 @@ A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses
 
 **How.** Let each scanner save its report as a file without deciding the result. Then run one step that reads every report, applies one policy, writes a summary, and fails when an expected report is missing or unreadable.
 
-**In our CI.** The job `review` saves the gitleaks and Trivy reports, then runs our own tool with `--require trivy,gitleaks`, `--fail-on high` and `--summary "$GITHUB_STEP_SUMMARY"`, so a missing scanner is an error and the result appears on the run page.
+**In our CI.** The job `review` saves the gitleaks and Trivy reports, then runs our own reusable Action (`uses: ./`, see [using it in your pipeline](github-action.md)) with `require: trivy,gitleaks` and `fail-on: high`, so a missing scanner is an error and the result appears on the run page.
 
 ## Not in our pipeline yet
 

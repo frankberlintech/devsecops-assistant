@@ -1,8 +1,9 @@
 """Guards for the `review` CI job: our own tool reviews our own scan results.
 
-The scanners save their reports as files, then `devsecops-assistant check` reads them
-(decisions 0009 and 0010). The project is its own first user. Every rule here keeps
-that job honest: it must not hide failures or loosen the policy to look green.
+The scanners save their reports as files, then our own reusable Action (decision 0013)
+reads them with `check` (decisions 0009 and 0010). The project is its own first user.
+Every rule here keeps that job honest: it must not hide failures or loosen the policy
+to look green.
 """
 
 import re
@@ -26,23 +27,37 @@ def test_there_is_a_review_job():
     assert job("review")
 
 
-def test_the_review_job_runs_our_own_command_on_the_saved_reports():
+def test_the_review_job_runs_our_own_action_on_the_saved_reports():
     review = job("review")
-    assert re.search(r'uv run devsecops-assistant check "\$RUNNER_TEMP/reports"', review)
+    assert re.search(
+        r"(?m)^\s+- name: Review the results with our own tool\s*\n\s+uses: \./\s*$", review
+    )
+    assert "reports: ${{ runner.temp }}/reports" in review
+
+
+def test_the_action_runs_after_the_scanners_have_saved_their_reports():
+    review = job("review")
+    assert review.index("Scan and save the reports") < review.index("uses: ./")
 
 
 def test_the_review_job_requires_both_scanners():
-    assert "--require trivy,gitleaks" in job("review")
+    assert "require: trivy,gitleaks" in job("review")
 
 
-def test_the_review_job_writes_the_job_summary_page():
-    assert '--summary "$GITHUB_STEP_SUMMARY"' in job("review")
+def test_the_review_job_keeps_the_job_summary_page_on():
+    review = job("review")
+    assert "summary: false" not in review
+    assert "summary: 'false'" not in review
+
+
+def test_the_review_job_no_longer_runs_the_command_by_hand():
+    assert "devsecops-assistant check" not in job("review")
 
 
 def test_the_review_job_stays_strict():
     review = job("review")
-    assert "--fail-on high" in review
-    assert "--allow-secrets" not in review
+    assert "fail-on: high" in review
+    assert "allow-secrets" not in review
 
 
 def test_the_review_job_does_not_hide_failing_steps():
@@ -75,10 +90,9 @@ def test_the_scanner_steps_do_not_decide_the_result_our_tool_does():
     assert "--exit-code 1" not in review
 
 
-def test_the_review_job_uses_locked_dependencies_and_has_a_time_limit():
-    review = job("review")
-    assert "uv sync --locked" in review
-    assert re.search(r"timeout-minutes:\s*\d+", review)
+def test_the_review_job_has_a_time_limit_and_the_action_uses_locked_dependencies():
+    assert re.search(r"timeout-minutes:\s*\d+", job("review"))
+    assert "--locked" in (ROOT / "scripts" / "action-check.sh").read_text()
 
 
 def test_the_tool_versions_match_the_other_jobs():
