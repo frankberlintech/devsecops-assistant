@@ -96,6 +96,14 @@ A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses
 
 **In our CI.** Job `test` runs `tests/test_ci_workflow.py`, which checks pinned hashes, read-only permissions, checksum verification, `--redact`, `fetch-depth: 0` and more.
 
+### 12. Read all scanner results in one place, and fail when a scanner goes missing
+
+**Why it matters.** Every scanner prints its own format and has its own exit code. A scanner that quietly stops running looks exactly like a clean result, because nothing is reported.
+
+**How.** Let each scanner save its report as a file without deciding the result. Then run one step that reads every report, applies one policy, writes a summary, and fails when an expected report is missing or unreadable.
+
+**In our CI.** The job `review` saves the gitleaks and Trivy reports, then runs our own tool with `--require trivy,gitleaks`, `--fail-on high` and `--summary "$GITHUB_STEP_SUMMARY"`, so a missing scanner is an error and the result appears on the run page.
+
 ## Not in our pipeline yet
 
 Honest gaps. These are worth considering for your own pipeline, and some are on this project's roadmap.
