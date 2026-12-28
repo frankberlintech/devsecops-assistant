@@ -15,8 +15,8 @@ from .. import config
 
 SEVERITY_RANK = {"UNKNOWN": 0, "LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 
-# A plain file name only: no slashes, no leading dot, no "..", must end in .json.
-REPORT_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*\.json")
+# A plain file name only: no slashes, no leading dot, no "..", must end in .json or .sarif.
+REPORT_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*(\.[A-Za-z0-9_-]+)*\.(json|sarif)")
 _CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]")
 
 

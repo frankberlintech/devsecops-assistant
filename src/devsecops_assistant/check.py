@@ -88,16 +88,16 @@ class Outcome:
 
 
 def _read_folder(folder: Path, enabled: frozenset[str]) -> tuple[dict[str, Analysis], list[str]]:
-    """Read every .json file. Anything that cannot be trusted becomes an error line."""
+    """Read every .json and .sarif file. Anything that cannot be trusted becomes an error line."""
     results: dict[str, Analysis] = {}
     errors: list[str] = []
     try:
         entries = sorted(entry.name for entry in folder.iterdir())
     except OSError:
         return results, ["The folder could not be read."]
-    names = [name for name in entries if name.lower().endswith(".json")]
+    names = [name for name in entries if name.lower().endswith((".json", ".sarif"))]
     if not names:
-        return results, ["No reports (.json files) found in the folder."]
+        return results, ["No reports (.json or .sarif files) found in the folder."]
     for name in names:
         try:
             path = resolve_report(folder, name)

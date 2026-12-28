@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from .findings import Finding
-from .scanners import gitleaks, trivy
+from .scanners import gitleaks, sarif, trivy
 from .scanners.common import ReportError, load_json
 
 
@@ -22,12 +22,17 @@ class Adapter:
     name: str
     matches: Callable[[Any], bool]
     parse: Callable[[Any], list[Finding]]
+    # For a format shared by many scanners (SARIF): which scanner on the menu made it.
+    identify: Callable[[Any], str] | None = None
 
 
-# Must list exactly the scanners on the menu in registry.SCANNERS.
+# One reader per scanner that has its own format, plus one reader for SARIF. Together
+# they must cover exactly the scanners on the menu in registry.SCANNERS: a scanner
+# either has its own reader here, or names itself in SARIF (registry sarif_tool_names).
 ADAPTERS: dict[str, Adapter] = {
     "trivy": Adapter("trivy", trivy.matches, trivy.parse),
     "gitleaks": Adapter("gitleaks", gitleaks.matches, gitleaks.parse),
+    "sarif": Adapter("sarif", sarif.matches, sarif.parse, sarif.identify),
 }
 
 
@@ -37,10 +42,11 @@ def read_findings(path: Path, enabled: frozenset[str]) -> tuple[str, list[Findin
     for name in sorted(ADAPTERS):
         adapter = ADAPTERS[name]
         if adapter.matches(data):
-            if name not in enabled:
+            scanner = adapter.identify(data) if adapter.identify else name
+            if scanner not in enabled:
                 raise ReportError(
-                    f"This report was made by {name}, which is turned off. "
+                    f"This report was made by {scanner}, which is turned off. "
                     "Ask an administrator to enable it."
                 )
-            return name, adapter.parse(data)
+            return scanner, adapter.parse(data)
     raise ReportError("This report is not in a format that any known scanner uses.")

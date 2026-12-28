@@ -92,7 +92,7 @@ def explain(finding: Finding) -> dict[str, Any]:
         finding.details.get("fixed_version")
     )
     covered = finding.details.get("covered_findings")
-    location = _ident(finding.location)
+    location = _ident(finding.location) or "an unknown location"
     rule = _ident(finding.id)
 
     if finding.category == "vulnerability":

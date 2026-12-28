@@ -1,6 +1,6 @@
 # Use the check in your own GitHub pipeline
 
-This repository ships a reusable GitHub Action. It reads the scan reports your pipeline already saves (Trivy and gitleaks, as JSON files in one folder) and passes or fails the build with one clear verdict. It also writes a readable summary on the run page.
+This repository ships a reusable GitHub Action. It reads the scan reports your pipeline already saves (Trivy and gitleaks as `.json` files, Semgrep and Checkov as `.sarif` files, all in one folder) and passes or fails the build with one clear verdict. It also writes a readable summary on the run page.
 
 The Action does not run the scanners. Your own steps run them and save their reports in a folder. The Action only reads that folder. So it needs no accounts, no tokens and no model.
 
@@ -52,7 +52,7 @@ Always write the full 40-character commit hash after the `@`, never a branch or 
 
 | Input | Default | What it does |
 |---|---|---|
-| `reports` | none, required | The folder that holds the report files (`.json`). |
+| `reports` | none, required | The folder that holds the report files (`.json` and `.sarif`). Do not write this Action's own `sarif-file` output into it. |
 | `fail-on` | `high` | Fail when a finding is at or above this severity: `low`, `medium`, `high` or `critical`. |
 | `require` | empty | Scanners that must have a report, for example `trivy,gitleaks`. A missing report is an error, so a pipeline that stops running a scanner cannot pass. |
 | `allow-secrets` | `false` | Set to `true` so a leaked secret does not fail the build. It is still reported. By default any secret fails the build. |

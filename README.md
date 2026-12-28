@@ -1,6 +1,6 @@
 # DevSecOps Assistant
 
-A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks etc) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
+A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks, Semgrep, Checkov) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 
 > **Status: early.** Built step by step, test first. What exists is listed below, and so is what does not yet.
 
@@ -66,7 +66,11 @@ flowchart TD
 |---|---|---|
 | Trivy | Vulnerabilities in dependencies, and Misconfigurations in Dockerfiles and Terraform | Built |
 | gitleaks | Secrets in code and history | Built |
-| Semgrep | Code issues | Planned |
+| Semgrep | Code issues, read from SARIF | Built |
+| Checkov | Misconfigurations in Terraform, Kubernetes and Dockerfiles, read from SARIF | Built |
+| CodeQL and other SARIF scanners | Code issues and more | Planned |
+
+Trivy and gitleaks reports are `.json` files. Semgrep and Checkov reports are `.sarif` files (`semgrep --sarif`, `checkov -o sarif`). A new SARIF scanner needs one entry in the scanner list and a real sample report, not a new parser. See [docs/adr/0014-read-sarif-reports.md](docs/adr/0014-read-sarif-reports.md).
 
 ## Use it in a pipeline
 
@@ -79,10 +83,10 @@ uv run devsecops-assistant check sample_reports
 ```text
 RESULT: FAIL
 Policy: fail when any finding is HIGH or above, and when any secret is found.
-Reports checked: 4. Blocking findings: 9.
+Reports checked: 6. Blocking findings: 21.
 ```
 
-The `sample_reports` folder holds fake reports with findings on purpose, so this fails. In real use the build stops, and the engineer reads the plain-language list that follows.
+The `sample_reports` folder holds fake reports with findings on purpose, so this fails. Put `.json` and `.sarif` reports in the same folder. Write the check's own `--sarif` output outside the reports folder, because the check refuses to read its own output as a scanner report. In real use the build stops, and the engineer reads the plain-language list that follows.
 
 | Exit code | Meaning |
 |---|---|
@@ -148,7 +152,7 @@ src/devsecops_assistant/
 ├── analysis.py      reads a folder of reports and merges findings
 ├── rollup.py        groups findings into short summaries
 ├── check.py         the pipeline check, exit codes and SARIF
-├── scanners/        one reader per scanner
+├── scanners/        one reader per format (Trivy, gitleaks, SARIF)
 └── tools/           MCP tools
 tests/               automated tests
 sample_reports/      fake reports for trying it out
@@ -159,11 +163,11 @@ action.yml           the reusable GitHub Action
 
 ## Roadmap
 
-Done: Trivy and gitleaks readers (including Trivy misconfigurations), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
+Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep and Checkov), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
 
 Next:
 - [ ] A tool that reviews a GitHub Actions workflow and reports gaps in the same finding format
-- [ ] Semgrep reader
+- [ ] More SARIF scanners, starting with CodeQL, each added with a real sample report
 - [ ] Exploit-likelihood ranking (EPSS and CISA KEV)
 - [ ] Upload SARIF to GitHub's Security tab, once the repository is public
 - [ ] Authentication and per-tool permissions
