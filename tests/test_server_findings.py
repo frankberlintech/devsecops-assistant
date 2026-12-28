@@ -60,7 +60,8 @@ def test_new_tools_with_everything_enabled(tmp_path):
     )
 
     menu = {s["name"]: s for s in body(scanners)["scanners"]}
-    assert set(menu) == {"trivy", "gitleaks"} and all(s["enabled"] for s in menu.values())
+    assert set(menu) == {"trivy", "gitleaks", "semgrep", "checkov"}
+    assert all(s["enabled"] for s in menu.values())
 
     # Secrets: urgent, explained, and never revealed.
     text = secrets.content[0].text
@@ -124,7 +125,7 @@ def test_a_disabled_scanner_is_listed_as_off_and_its_reports_are_refused(tmp_pat
         )
     )
     menu = {s["name"]: s["enabled"] for s in body(scanners)["scanners"]}
-    assert menu == {"trivy": True, "gitleaks": False}
+    assert menu == {"trivy": True, "gitleaks": False, "semgrep": False, "checkov": False}
     assert refused.isError and "turned off" in refused.content[0].text
     assert not allowed.isError
 

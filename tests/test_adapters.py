@@ -25,8 +25,13 @@ def write(tmp_path, data, name="r.json"):
     return common.resolve_report(folder.resolve(), name)
 
 
-def test_every_scanner_on_the_menu_has_an_adapter_and_the_reverse():
-    assert set(adapters.ADAPTERS) == set(SCANNERS)
+def test_every_scanner_on_the_menu_can_be_read_and_the_reverse():
+    """A scanner has its own reader, or is read from SARIF by the tool name it carries."""
+    own_readers = set(adapters.ADAPTERS) - {"sarif"}
+    via_sarif = {name for name, info in SCANNERS.items() if info.sarif_tool_names}
+    assert own_readers | via_sarif == set(SCANNERS)
+    assert not own_readers & via_sarif
+    assert "sarif" in adapters.ADAPTERS
 
 
 def test_trivy_findings_have_the_common_shape():

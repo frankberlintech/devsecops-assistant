@@ -1,0 +1,124 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/os/schemas/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": []
+        }
+      ],
+      "results": [
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "requires login"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 44,
+                  "endLine": 3,
+                  "snippet": {
+                    "text": "    return subprocess.call(cmd, shell=True)"
+                  },
+                  "startColumn": 12,
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "subprocess with shell=True risks command injection."
+          },
+          "properties": {},
+          "ruleId": "demo.shell-true"
+        },
+        {
+          "fingerprints": {
+            "matchBasedId/v1": "requires login"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "endColumn": 19,
+                  "endLine": 5,
+                  "snippet": {
+                    "text": "    return eval(x)"
+                  },
+                  "startColumn": 12,
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Use of eval on input can run attacker code."
+          },
+          "properties": {},
+          "ruleId": "demo.eval-use"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Semgrep OSS",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "fullDescription": {
+                "text": "Use of eval on input can run attacker code."
+              },
+              "help": {
+                "markdown": "Use of eval on input can run attacker code.",
+                "text": "Use of eval on input can run attacker code."
+              },
+              "id": "demo.eval-use",
+              "name": "demo.eval-use",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: demo.eval-use"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "fullDescription": {
+                "text": "subprocess with shell=True risks command injection."
+              },
+              "help": {
+                "markdown": "subprocess with shell=True risks command injection.",
+                "text": "subprocess with shell=True risks command injection."
+              },
+              "id": "demo.shell-true",
+              "name": "demo.shell-true",
+              "properties": {
+                "precision": "very-high",
+                "tags": []
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: demo.shell-true"
+              }
+            }
+          ],
+          "semanticVersion": "1.190.0"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

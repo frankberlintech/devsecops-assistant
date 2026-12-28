@@ -22,6 +22,8 @@ class ScannerInfo:
     description: str
     report_format: str
     enabled_by_default: bool = True
+    # For scanners read from SARIF: the tool names (lower case) they put inside the file.
+    sarif_tool_names: tuple[str, ...] = ()
 
 
 SCANNERS: dict[str, ScannerInfo] = {
@@ -39,6 +41,20 @@ SCANNERS: dict[str, ScannerInfo] = {
         category="secret",
         description="Secrets such as tokens and keys committed to code.",
         report_format="gitleaks JSON (gitleaks dir --report-format json)",
+    ),
+    "semgrep": ScannerInfo(
+        name="semgrep",
+        category="code_issue",
+        description="Insecure patterns and flaws in your own source code.",
+        report_format="SARIF (semgrep --sarif)",
+        sarif_tool_names=("semgrep",),
+    ),
+    "checkov": ScannerInfo(
+        name="checkov",
+        category="misconfiguration",
+        description="Risky settings in Terraform, Kubernetes, Dockerfile and CI files.",
+        report_format="SARIF (checkov -o sarif)",
+        sarif_tool_names=("checkov",),
     ),
 }
 

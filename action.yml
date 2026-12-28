@@ -6,7 +6,7 @@ description: >-
 
 inputs:
   reports:
-    description: Folder that holds the scan reports (.json files). Required.
+    description: Folder that holds the scan reports (.json and .sarif files). Required.
     required: true
   fail-on:
     description: Fail when a finding is at or above this severity (low, medium, high or critical).

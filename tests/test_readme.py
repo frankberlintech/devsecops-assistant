@@ -140,9 +140,18 @@ def test_the_layout_mentions_the_newer_parts():
 def test_the_scanner_table_is_up_to_date():
     table = text().split("## Supported scanners", 1)[1].split("\n## ", 1)[0]
     assert "Misconfigurations" in table
-    assert "Planned" in table  # Semgrep is still planned
-    assert "Semgrep" in table
+    for built in ("Semgrep", "Checkov"):
+        row = next(line for line in table.splitlines() if built in line)
+        assert "Built" in row and "SARIF" in row, f"{built} should be a built SARIF scanner"
+    assert "Planned" in table  # more SARIF scanners, such as CodeQL, are still planned
+    assert "CodeQL" in table
     assert "Trivy misconfiguration readers" not in table
+
+
+def test_the_readme_says_which_file_types_the_reports_folder_takes():
+    section = text().split("## Use it in a pipeline", 1)[1].split("\n## ", 1)[0]
+    assert ".json" in section and ".sarif" in section
+    assert "outside the reports folder" in section
 
 
 def test_the_roadmap_has_no_stale_items():
@@ -150,9 +159,10 @@ def test_the_roadmap_has_no_stale_items():
     done, upcoming = roadmap.split("Next:", 1)
     for finished in ("CI for this repo", "Clearer output", "Trivy misconfiguration"):
         assert finished not in upcoming, f"already done, still listed as next: {finished}"
-    for built in ("pipeline", "SARIF", "GitHub Action", "CI for this repo"):
+    for built in ("pipeline", "SARIF", "GitHub Action", "CI for this repo", "Semgrep", "Checkov"):
         assert built in done, f"done list does not mention {built}"
-    assert "- [ ] Semgrep" in upcoming
+    assert "Semgrep reader" not in upcoming
+    assert "CodeQL" in upcoming
 
 
 def test_the_licence_section_is_honest_that_none_is_chosen_yet():
