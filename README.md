@@ -1,6 +1,6 @@
 # DevSecOps Assistant
 
-A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
+A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks etc) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 
 > **Status: early.** Built step by step, test first. What exists is listed below, and so is what does not yet.
 
