@@ -1,6 +1,6 @@
 # DevSecOps Assistant
 
-A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks) and explain them in plain language to junior and senior engineers. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
+A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 
 > **Status: early.** Built step by step, test first. What exists is listed below, and so is what does not yet.
 
@@ -64,9 +64,55 @@ flowchart TD
 
 | Scanner | Finds | Status |
 |---|---|---|
-| Trivy | Vulnerabilities in dependencies | Built |
+| Trivy | Vulnerabilities in dependencies, and Misconfigurations in Dockerfiles and Terraform | Built |
 | gitleaks | Secrets in code and history | Built |
-| Semgrep, Trivy misconfiguration | Code issues, misconfigurations | Planned |
+| Semgrep | Code issues | Planned |
+
+## Use it in a pipeline
+
+The same engine that powers the MCP tools can gate a build. Your pipeline runs the scanners and saves their JSON reports in a folder. Then:
+
+```bash
+uv run devsecops-assistant check sample_reports
+```
+
+```text
+RESULT: FAIL
+Policy: fail when any finding is HIGH or above, and when any secret is found.
+Reports checked: 4. Blocking findings: 9.
+```
+
+The `sample_reports` folder holds fake reports with findings on purpose, so this fails. In real use the build stops, and the engineer reads the plain-language list that follows.
+
+| Exit code | Meaning |
+|---|---|
+| `0` | Pass: nothing at or above the limit, and no secret |
+| `1` | Fail: at least one blocking finding |
+| `2` | Error: a report is missing, unknown or damaged. An error is never a pass |
+
+Options:
+
+- `--fail-on {low,medium,high,critical}` sets the severity that fails the build (default `high`). A secret always fails unless you pass `--allow-secrets`.
+- `--require trivy,gitleaks` makes a missing scanner an error, so a pipeline cannot pass by quietly skipping one.
+- `--summary FILE` writes a Markdown summary, `--json FILE` writes the full result, and `--sarif FILE` writes a SARIF 2.1.0 file for GitHub's Security tab. No file is written when the check ends in an error.
+
+### As a GitHub Action
+
+The repository is also a composite Action. Pin it to a full commit hash, because a tag or branch can be moved by someone else:
+
+```yaml
+- uses: OWNER/REPO@<full-commit-sha>
+  with:
+    reports: ${{ runner.temp }}/reports
+    require: trivy,gitleaks
+    fail-on: high
+```
+
+It needs no secrets and no token, and it does not install or run scanners. All inputs are in [docs/github-action.md](docs/github-action.md). This repository's own `review` job uses it, and writes a summary like this on every run:
+
+![The review job summary on a GitHub Actions run: Security check PASS, two reports checked, no blocking findings](docs/images/review-summary.png)
+
+Uploading the SARIF file to GitHub's code scanning needs a public repository (or an organisation with GitHub Code Security), so that step waits until this project goes public.
 
 ## Quick start
 
@@ -99,31 +145,41 @@ src/devsecops_assistant/
 ├── registry.py      scanner list and enable/disable
 ├── findings.py      common finding shape, priority, wording
 ├── adapters.py      detects which scanner made a report
+├── analysis.py      reads a folder of reports and merges findings
+├── rollup.py        groups findings into short summaries
+├── check.py         the pipeline check, exit codes and SARIF
 ├── scanners/        one reader per scanner
 └── tools/           MCP tools
 tests/               automated tests
 sample_reports/      fake reports for trying it out
+docs/                design decisions, guides and images
+scripts/             helper scripts and the local git hook
+action.yml           the reusable GitHub Action
 ```
 
 ## Roadmap
 
-Done: Trivy and gitleaks readers, common finding shape, scanner registry, guided and summary output, upgrade suggestions, audit log, tests.
+Done: Trivy and gitleaks readers (including Trivy misconfigurations), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
 
 Next:
-- [ ] Clearer output: overview sentence, one action per package, merged duplicate findings
-- [ ] Semgrep and Trivy misconfiguration readers
+- [ ] A tool that reviews a GitHub Actions workflow and reports gaps in the same finding format
+- [ ] Semgrep reader
 - [ ] Exploit-likelihood ranking (EPSS and CISA KEV)
-- [ ] CI for this repo (tests, secret scan, pinned actions)
+- [ ] Upload SARIF to GitHub's Security tab, once the repository is public
 - [ ] Authentication and per-tool permissions
-- [ ] Pipeline and Docker tools, live cloud alerts
+- [ ] Docker tools and live cloud alerts
 - [ ] Secure pipeline and infrastructure design, delivered as pull requests for human review, never applied by the assistant
 - [ ] Local model option so company data stays private
 
 ## Limitations
 
-- Reads reports only. It does not run scanners.
+- Reads reports only. It does not run scanners, in the server or in the Action.
 - Priority is based on severity and fix availability, not yet on real-world exploitation.
 - Version comparison handles plain dotted versions. Anything else is marked for manual check.
+
+## Licence
+
+No licence has been chosen yet, so all rights are reserved for now. One will be added when the project goes open source.
 
 ## Author
 
@@ -131,7 +187,7 @@ Nwaeke Frank ([@frankberlintech](https://github.com/frankberlintech))
 
 ## Design decisions
 
-Why the project is built this way is recorded in [docs/adr](docs/adr/README.md).
+Why it is built this way, one short note per decision: [docs/adr/README.md](docs/adr/README.md).
 
 ## Secure pipeline guide
 
