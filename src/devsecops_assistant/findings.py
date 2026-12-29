@@ -62,13 +62,18 @@ class Finding:
     title: str = ""  # scanner-supplied free text: untrusted
     fix_available: bool = True
     details: dict[str, Any] = field(default_factory=dict)
+    # "inline" when the scanner reports that the team suppressed it in code (decision 0015).
+    suppression: str = ""
+    justification: str = ""  # the team's own words from that suppression: untrusted
 
     def __post_init__(self) -> None:
         if self.category not in CATEGORIES:
             raise ValueError(f"Unknown category: {self.category!r}")
         if self.severity not in SEVERITY_RANK:
             raise ValueError(f"Unknown severity: {self.severity!r}")
-        for name in ("id", "location", "title"):
+        if self.suppression not in ("", "inline"):
+            raise ValueError(f"Unknown suppression: {self.suppression!r}")
+        for name in ("id", "location", "title", "justification"):
             object.__setattr__(self, name, clean_text(getattr(self, name)))
 
 

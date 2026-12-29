@@ -24,6 +24,18 @@ inputs:
     description: Add a Markdown summary to the job summary page (true or false).
     required: false
     default: "true"
+  waivers-file:
+    description: >-
+      A TOML file of findings your team accepted for a limited time (see docs/waivers.md).
+      Each one is listed with its reason, owner and expiry. Secrets cannot be waived.
+    required: false
+    default: ""
+  strict-suppressions:
+    description: >-
+      Set to true to count findings suppressed in code (nosemgrep, checkov:skip) like any
+      other finding. By default they do not fail the build, but they are listed.
+    required: false
+    default: "false"
   sarif-file:
     description: Write every finding to this file as SARIF 2.1.0. Nothing is written on an error.
     required: false
@@ -46,6 +58,8 @@ runs:
         INPUT_REQUIRE: ${{ inputs.require }}
         INPUT_ALLOW_SECRETS: ${{ inputs.allow-secrets }}
         INPUT_SUMMARY: ${{ inputs.summary }}
+        INPUT_WAIVERS_FILE: ${{ inputs.waivers-file }}
+        INPUT_STRICT_SUPPRESSIONS: ${{ inputs.strict-suppressions }}
         INPUT_SARIF_FILE: ${{ inputs.sarif-file }}
         INPUT_JSON_FILE: ${{ inputs.json-file }}
       run: bash "$GITHUB_ACTION_PATH/scripts/action-check.sh"

@@ -8,6 +8,7 @@ environment variables, and a stand-in `uv` either records what it was asked to r
 hands over to the real `check` command, so the whole chain is exercised.
 """
 
+import datetime
 import json
 import os
 import re
@@ -21,7 +22,17 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 ACTION = ROOT / "action.yml"
 SCRIPT = ROOT / "scripts" / "action-check.sh"
-INPUTS = ("reports", "fail-on", "require", "allow-secrets", "summary", "sarif-file", "json-file")
+INPUTS = (
+    "reports",
+    "fail-on",
+    "require",
+    "allow-secrets",
+    "summary",
+    "waivers-file",
+    "strict-suppressions",
+    "sarif-file",
+    "json-file",
+)
 
 SHIM = """#!/bin/bash
 if [ "${FAKE_UV_MODE:-record}" = "record" ]; then
@@ -253,6 +264,81 @@ def test_a_boolean_that_is_not_exactly_true_or_false_is_an_error(box, value):
     assert result.returncode == 2
     assert args is None, "uv must not run when an input is invalid"
     assert "allow-secrets" in result.stderr
+
+
+def test_the_waivers_file_is_passed_on_only_when_given(box):
+    _, with_it = run_script(box, REPORTS="r", WAIVERS_FILE=".devsecops/waivers.toml")
+    assert "--waivers=.devsecops/waivers.toml" in with_it
+    _, without = run_script(box, REPORTS="r", WAIVERS_FILE="")
+    assert not any(arg.startswith("--waivers") for arg in without)
+
+
+def test_a_waivers_file_that_looks_like_an_option_stays_one_value(box):
+    _, args = run_script(box, REPORTS="r", WAIVERS_FILE="--fail-on=low")
+    assert "--waivers=--fail-on=low" in args
+    assert args.count("--fail-on=high") == 1
+
+
+def test_strict_suppressions_are_off_unless_asked_for(box):
+    for value in ("", "false"):
+        _, args = run_script(box, REPORTS="r", STRICT_SUPPRESSIONS=value)
+        assert "--strict-suppressions" not in args
+    _, args = run_script(box, REPORTS="r", STRICT_SUPPRESSIONS="true")
+    assert "--strict-suppressions" in args
+
+
+@pytest.mark.parametrize("value", ["yes", "True", "1", "false "])
+def test_strict_suppressions_must_be_exactly_true_or_false(box, value):
+    result, args = run_script(box, REPORTS="r", STRICT_SUPPRESSIONS=value)
+    assert result.returncode == 2
+    assert args is None
+    assert "strict-suppressions" in result.stderr
+
+
+def test_chain_a_waiver_lets_a_finding_through_and_is_listed(box):
+    reports = box / "reports"
+    reports.mkdir()
+    (reports / "s.sarif").write_text(
+        json.dumps(
+            {
+                "version": "2.1.0",
+                "runs": [
+                    {
+                        "tool": {"driver": {"name": "Semgrep OSS", "rules": []}},
+                        "results": [
+                            {
+                                "ruleId": "demo.shell-true",
+                                "level": "error",
+                                "message": {"text": "m"},
+                                "locations": [
+                                    {
+                                        "physicalLocation": {
+                                            "artifactLocation": {"uri": "src/app.py"},
+                                            "region": {"startLine": 3},
+                                        }
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            }
+        )
+    )
+    waivers = box / "waivers.toml"
+    today = datetime.date.today()
+    waivers.write_text(
+        "[[waiver]]\n"
+        'scanner = "semgrep"\nid = "demo.shell-true"\n'
+        'reason = "A fixed config value, not user input."\nowner = "frank"\n'
+        f"created = {today - datetime.timedelta(days=1)}\n"
+        f"expires = {today + datetime.timedelta(days=60)}\n"
+    )
+    blocked, _ = run_script(box, "chain", REPORTS=str(reports))
+    assert blocked.returncode == 1
+    result, _ = run_script(box, "chain", REPORTS=str(reports), WAIVERS_FILE=str(waivers))
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Waived (1)" in result.stdout
 
 
 def test_the_summary_can_be_switched_off(box):
