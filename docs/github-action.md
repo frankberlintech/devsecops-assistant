@@ -57,10 +57,12 @@ Always write the full 40-character commit hash after the `@`, never a branch or 
 | `require` | empty | Scanners that must have a report, for example `trivy,gitleaks`. A missing report is an error, so a pipeline that stops running a scanner cannot pass. |
 | `allow-secrets` | `false` | Set to `true` so a leaked secret does not fail the build. It is still reported. By default any secret fails the build. |
 | `summary` | `true` | Add a Markdown summary to the job summary page. |
+| `waivers-file` | empty | A TOML file of findings your team accepted for a limited time. They do not fail the build, but each is listed with its reason, owner and expiry. See [waivers](waivers.md). |
+| `strict-suppressions` | `false` | Set to `true` so findings suppressed in code (`nosemgrep`, `checkov:skip`) count like any other. By default they do not fail the build, but they are listed. |
 | `sarif-file` | empty | Write every finding to this file as SARIF 2.1.0. Nothing is written when the check errors. |
 | `json-file` | empty | Write the result to this file as JSON. |
 
-`allow-secrets` and `summary` accept exactly `true` or `false`. Any other value is an error.
+`allow-secrets`, `summary` and `strict-suppressions` accept exactly `true` or `false`. Any other value is an error.
 
 ## The result and the exit codes
 

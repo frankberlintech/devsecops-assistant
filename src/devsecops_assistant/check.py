@@ -27,12 +27,14 @@ import json
 import os
 import re
 from dataclasses import dataclass, field
+from datetime import date
 from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as package_version
 from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
+from . import waivers as waiver_rules
 from .analysis import Analysis, analyze_report
 from .findings import Finding, count_findings, explain, present, priority, sort_findings
 from .registry import SCANNERS, parse_enabled
@@ -43,6 +45,7 @@ PASS, FAIL, ERROR = 0, 1, 2
 SEVERITIES = ("LOW", "MEDIUM", "HIGH", "CRITICAL")
 MAX_ACTIONS_PER_REPORT = 5
 JSON_SCHEMA_VERSION = 1
+WARN_DAYS = waiver_rules.WARN_DAYS
 SARIF_SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 SARIF_MAX_RESULTS = 5000  # GitHub keeps the top 5,000 results of a run, by severity
 SARIF_FINGERPRINT = "devsecopsAssistant/v1"
@@ -78,6 +81,9 @@ class Outcome:
     blocking: int = 0
     reports: list[ReportResult] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    expired: list[waiver_rules.Waiver] = field(default_factory=list)  # ended: counts again
+    unused: list[waiver_rules.Waiver] = field(default_factory=list)  # matched no finding
+    expiring: list[waiver_rules.Waiver] = field(default_factory=list)  # in use, ends soon
 
     @property
     def policy(self) -> str:
@@ -87,7 +93,12 @@ class Outcome:
         return text + ", and when any secret is found."
 
 
-def _read_folder(folder: Path, enabled: frozenset[str]) -> tuple[dict[str, Analysis], list[str]]:
+def _read_folder(
+    folder: Path,
+    enabled: frozenset[str],
+    honor_inline: bool = True,
+    waivers: list[waiver_rules.Waiver] | None = None,
+) -> tuple[dict[str, Analysis], list[str]]:
     """Read every .json and .sarif file. Anything that cannot be trusted becomes an error line."""
     results: dict[str, Analysis] = {}
     errors: list[str] = []
@@ -101,7 +112,9 @@ def _read_folder(folder: Path, enabled: frozenset[str]) -> tuple[dict[str, Analy
     for name in names:
         try:
             path = resolve_report(folder, name)
-            results[name] = analyze_report(path, enabled)
+            results[name] = analyze_report(
+                path, enabled, honor_inline=honor_inline, waivers=waivers
+            )
         except ReportError as error:
             errors.append(f"{clean_text(name)}: {error}")
         except OSError:
@@ -125,7 +138,12 @@ def _parse_required(value: str | None) -> tuple[str, ...]:
 
 
 def _evaluate(
-    folder_arg: str, fail_on: str, allow_secrets: bool, require: str | None = None
+    folder_arg: str,
+    fail_on: str,
+    allow_secrets: bool,
+    require: str | None = None,
+    waivers_file: str | None = None,
+    strict_suppressions: bool = False,
 ) -> Outcome:
     outcome = Outcome(code=ERROR, fail_on=fail_on, allow_secrets=allow_secrets)
     try:
@@ -147,7 +165,20 @@ def _evaluate(
         outcome.errors = ["The folder was not found, or is not a folder."]
         return outcome
 
-    results, errors = _read_folder(folder.resolve(), enabled)
+    active: list[waiver_rules.Waiver] = []
+    all_waivers: list[waiver_rules.Waiver] = []
+    now = waiver_rules.today()
+    if waivers_file is not None:
+        try:
+            all_waivers = waiver_rules.load_waivers(waivers_file)
+        except waiver_rules.WaiverError as error:
+            outcome.errors = [f"Waiver file: {error}"]
+            return outcome
+        active, outcome.expired = waiver_rules.split_expired(all_waivers, now)
+
+    results, errors = _read_folder(
+        folder.resolve(), enabled, honor_inline=not strict_suppressions, waivers=active
+    )
     found = {analysed.scanner for analysed in results.values()}
     errors += [
         f"Required scanner {name} has no report in the folder. "
@@ -170,6 +201,14 @@ def _evaluate(
         outcome.blocking += sum(1 for f in analysed.findings if blocks(f))
         actions = build_actions(sort_findings(analysed.findings))
         outcome.reports.append(ReportResult(name, analysed, actions))
+    matched = {
+        w
+        for analysed in results.values()
+        for w in [*(w for _, w in analysed.waived), *(w for _, w, _ in analysed.refused)]
+    }
+    outcome.unused = [w for w in active if w not in matched]
+    used = {w for analysed in results.values() for _, w in analysed.waived}
+    outcome.expiring = [w for w in active if w in used and (w.expires - now).days <= WARN_DAYS]
     outcome.code = FAIL if outcome.blocking else PASS
     return outcome
 
@@ -177,6 +216,57 @@ def _evaluate(
 def _overview(report: ReportResult) -> str:
     a = report.analysis
     return overview(a.scanner, a.raw_total, a.findings)
+
+
+def _short(value: str) -> str:
+    return clean_text(value)[:80]
+
+
+def _until(day: date) -> str:
+    return day.isoformat()
+
+
+def accepted_sections(outcome: Outcome) -> list[tuple[str, list[str]]]:
+    """Everything that was accepted or set aside, as (heading, lines), in our own words.
+
+    Only identifiers and the team's own waiver text appear here. The text a scanner
+    wrote, including a suppression's justification, stays out (decision 0004).
+    """
+    waived = [
+        f"{_short(f.scanner)} {_short(f.id)} in {_short(f.location)}. "
+        f"Owner: {_short(w.owner)}. Expires: {_until(w.expires)}. Reason: {_short(w.reason)}"
+        for r in outcome.reports
+        for f, w in r.analysis.waived
+    ]
+    suppressed = [
+        f"{_short(f.scanner)} {_short(f.id)} in {_short(f.location)} "
+        f"({'a justification was given' if f.justification else 'no justification given'})"
+        for r in outcome.reports
+        for f in r.analysis.suppressed
+    ]
+    refused = [
+        f"{_short(f.scanner)} {_short(f.id)} in {_short(f.location)}: {why}, so it still counts."
+        for r in outcome.reports
+        for f, _, why in r.analysis.refused
+    ]
+    notes = (
+        [
+            f"Expired: {w.label()} ended on {_until(w.expires)}, so it counts again."
+            for w in outcome.expired
+        ]
+        + [f"Ends soon: {w.label()} expires on {_until(w.expires)}." for w in outcome.expiring]
+        + [
+            f"Matched nothing: {w.label()}. If the finding is fixed, remove the waiver."
+            for w in outcome.unused
+        ]
+    )
+    sections = [
+        (f"Waived ({len(waived)}). These do not block the build:", waived),
+        (f"Suppressed in code ({len(suppressed)}). These do not block the build:", suppressed),
+        (f"Waivers not applied ({len(refused)}):", refused),
+        (f"Waiver notes ({len(notes)}):", notes),
+    ]
+    return [(heading, lines) for heading, lines in sections if lines]
 
 
 def render_text(outcome: Outcome) -> str:
@@ -199,6 +289,8 @@ def render_text(outcome: Outcome) -> str:
             lines.append(f"  - [{_PRIORITY_LABEL[action['priority']]}] {action['action']}")
         if len(report.actions) > MAX_ACTIONS_PER_REPORT:
             lines.append(f"  - ...and {len(report.actions) - MAX_ACTIONS_PER_REPORT} more actions.")
+    for heading, entries in accepted_sections(outcome):
+        lines += ["", heading, *(f"  - {entry}" for entry in entries)]
     return "\n".join(lines)
 
 
@@ -227,7 +319,60 @@ def render_markdown(outcome: Outcome) -> str:
             lines.append(f"- **{_PRIORITY_LABEL[action['priority']]}:** {_md(action['action'])}")
         if len(report.actions) > MAX_ACTIONS_PER_REPORT:
             lines.append(f"- ...and {len(report.actions) - MAX_ACTIONS_PER_REPORT} more actions.")
+    for heading, entries in accepted_sections(outcome):
+        lines += ["", f"### {_md(heading)}", "", *(f"- {_md(entry)}" for entry in entries)]
     return "\n".join(lines) + "\n"
+
+
+def _accepted_json(outcome: Outcome) -> dict[str, Any]:
+    """The accepted findings for the JSON file. Empty when there is nothing to show."""
+
+    def where(report: ReportResult, f: Finding) -> dict[str, Any]:
+        return {
+            "report": report.name,
+            "scanner": f.scanner,
+            "id": f.id,
+            "location": f.location,
+            "severity": f.severity,
+        }
+
+    def waiver(w: waiver_rules.Waiver) -> dict[str, Any]:
+        return {
+            "scanner": w.scanner,
+            "id": w.id,
+            "path": w.path,
+            "owner": w.owner,
+            "reason": w.reason,
+            "created": _until(w.created),
+            "expires": _until(w.expires),
+        }
+
+    data: dict[str, Any] = {
+        "waived": [
+            {**where(r, f), "waiver": waiver(w)}
+            for r in outcome.reports
+            for f, w in r.analysis.waived
+        ],
+        "suppressed_in_code": [
+            {
+                **where(r, f),
+                "justification_given": bool(f.justification),
+                # The team's own words, passed on untrusted like any scanner text.
+                "scanner_text": f.justification,
+            }
+            for r in outcome.reports
+            for f in r.analysis.suppressed
+        ],
+        "not_applied": [
+            {**where(r, f), "waiver": waiver(w), "why": why}
+            for r in outcome.reports
+            for f, w, why in r.analysis.refused
+        ],
+        "expired_waivers": [waiver(w) for w in outcome.expired],
+        "expiring_waivers": [waiver(w) for w in outcome.expiring],
+        "unused_waivers": [waiver(w) for w in outcome.unused],
+    }
+    return data if any(data.values()) else {}
 
 
 def render_json(outcome: Outcome) -> str:
@@ -256,6 +401,9 @@ def render_json(outcome: Outcome) -> str:
         ],
         "errors": outcome.errors,
     }
+    accepted = _accepted_json(outcome)
+    if accepted:
+        data["accepted"] = accepted
     return json.dumps(data, indent=2) + "\n"
 
 
@@ -441,9 +589,28 @@ def main(argv: list[str]) -> int:
         help="write every finding to FILE as SARIF 2.1.0 (for GitHub's Security tab). "
         "Nothing is written when the check errors.",
     )
+    parser.add_argument(
+        "--waivers",
+        metavar="FILE",
+        help="a TOML file of findings the team has accepted for a limited time. They do not "
+        "fail the build, but each one is listed with its reason, owner and expiry.",
+    )
+    parser.add_argument(
+        "--strict-suppressions",
+        action="store_true",
+        help="count findings that were suppressed in code (nosemgrep, checkov:skip) like any "
+        "other finding. By default they do not fail the build, but they are listed.",
+    )
     args = parser.parse_args(argv)
 
-    outcome = _evaluate(args.folder, args.fail_on, args.allow_secrets, args.require)
+    outcome = _evaluate(
+        args.folder,
+        args.fail_on,
+        args.allow_secrets,
+        args.require,
+        args.waivers,
+        args.strict_suppressions,
+    )
     problems = _write_outputs(outcome, args.summary, args.json, args.sarif)
     if problems:
         outcome = Outcome(

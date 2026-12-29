@@ -18,5 +18,6 @@ Short notes on the important decisions behind this project: what we faced, what 
 | [0012](0012-sarif-output-for-the-security-tab.md) | SARIF output for the Security tab | Accepted |
 | [0013](0013-a-reusable-github-action.md) | A reusable GitHub Action | Accepted |
 | [0014](0014-read-sarif-reports.md) | Read SARIF reports | Accepted |
+| [0015](0015-accept-known-findings.md) | Accept known findings: suppressions in the scanner and a waiver file | Accepted |
 
 New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.

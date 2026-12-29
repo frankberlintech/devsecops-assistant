@@ -457,11 +457,44 @@ def test_every_finding_is_a_valid_finding():
         [{"kind": "external", "status": "accepted"}],
     ],
 )
-def test_a_result_the_team_accepted_as_suppressed_is_not_a_finding(suppressions):
+def test_a_result_the_team_accepted_as_suppressed_is_kept_and_marked(suppressions):
     findings = sarif.parse(
         doc([result(rule="kept"), result(rule="hidden", suppressions=suppressions)])
     )
-    assert [f.id for f in findings] == ["kept"]
+    assert [(f.id, f.suppression) for f in findings] == [("kept", ""), ("hidden", "inline")]
+
+
+def test_the_justification_is_kept_cleaned_and_only_on_a_suppressed_result():
+    note = "reviewed\x1b[31m by us"
+    findings = sarif.parse(
+        doc(
+            [
+                result(rule="a", suppressions=[{"kind": "inSource", "justification": note}]),
+                result(rule="b", suppressions=[{"kind": "inSource"}]),
+                result(rule="c", suppressions=[{"kind": "inSource", "justification": 7}]),
+                result(
+                    rule="d",
+                    suppressions=[{"kind": "inSource", "status": "rejected", "justification": "x"}],
+                ),
+            ]
+        )
+    )
+    by_id = {f.id: f for f in findings}
+    assert by_id["a"].justification == "reviewed [31m by us"
+    assert "\x1b" not in by_id["a"].justification
+    assert by_id["b"].justification == "" and by_id["c"].justification == ""
+    assert by_id["d"].suppression == "" and by_id["d"].justification == ""
+
+
+@pytest.mark.parametrize(
+    "suppressions",
+    [
+        [{"kind": "other", "status": "accepted"}, {"kind": "inSource", "justification": "ok"}],
+    ],
+)
+def test_the_accepting_entry_is_the_one_that_counts(suppressions):
+    (finding,) = sarif.parse(doc([result(suppressions=suppressions)]))
+    assert finding.suppression == "inline" and finding.justification == "ok"
 
 
 @pytest.mark.parametrize(
@@ -480,7 +513,7 @@ def test_a_result_the_team_accepted_as_suppressed_is_not_a_finding(suppressions)
 )
 def test_anything_less_than_a_clear_acceptance_still_counts(suppressions):
     findings = sarif.parse(doc([result(rule="shown", suppressions=suppressions)]))
-    assert [f.id for f in findings] == ["shown"]
+    assert [(f.id, f.suppression) for f in findings] == [("shown", "")]
 
 
 # ---------- housekeeping ----------

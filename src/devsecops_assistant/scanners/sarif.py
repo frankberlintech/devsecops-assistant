@@ -179,17 +179,20 @@ def _title(item: dict[str, Any], rule: dict[str, Any]) -> str:
     return short.get("text", "") if isinstance(short, dict) else ""
 
 
-def _suppressed(item: dict[str, Any]) -> bool:
-    """Only a clear acceptance hides a result. Anything less still counts."""
+def _suppression(item: dict[str, Any]) -> tuple[bool, str]:
+    """(suppressed, justification). Only a clear acceptance counts as suppressed."""
     suppressions = item.get("suppressions")
     if not isinstance(suppressions, list):
-        return False
-    return any(
-        isinstance(s, dict)
-        and s.get("kind") in ("inSource", "external")
-        and s.get("status") in (None, "accepted")
-        for s in suppressions
-    )
+        return False, ""
+    for s in suppressions:
+        if (
+            isinstance(s, dict)
+            and s.get("kind") in ("inSource", "external")
+            and s.get("status") in (None, "accepted")
+        ):
+            note = s.get("justification")
+            return True, note if isinstance(note, str) else ""
+    return False, ""
 
 
 def _rule_id(item: dict[str, Any]) -> str:
@@ -224,8 +227,7 @@ def parse(data: Any) -> list[Finding]:
         for item in results:
             if not isinstance(item, dict):
                 raise ReportError("This SARIF report is malformed: a result is not an object.")
-            if _suppressed(item):
-                continue
+            suppressed, justification = _suppression(item)
             rule_id = _rule_id(item)
             rule = _rule_for(item, rules, rule_id)
             path, line = _location(item)
@@ -240,6 +242,9 @@ def parse(data: Any) -> list[Finding]:
                     # The engineer can always change their own code or configuration.
                     fix_available=True,
                     details={"file": path, "line": line},
+                    # Kept, not dropped: the check lists them so a reviewer can see them.
+                    suppression="inline" if suppressed else "",
+                    justification=justification if suppressed else "",
                 )
             )
     return findings

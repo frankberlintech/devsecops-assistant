@@ -98,6 +98,7 @@ Options:
 
 - `--fail-on {low,medium,high,critical}` sets the severity that fails the build (default `high`). A secret always fails unless you pass `--allow-secrets`.
 - `--require trivy,gitleaks` makes a missing scanner an error, so a pipeline cannot pass by quietly skipping one.
+- `--waivers FILE` accepts known findings for a limited time, and `--strict-suppressions` counts findings suppressed in code (`nosemgrep`, `checkov:skip`) again. Accepted findings never fail the build, but they are always listed with who accepted them and until when. Secrets can never be waived. See [docs/waivers.md](docs/waivers.md).
 - `--summary FILE` writes a Markdown summary, `--json FILE` writes the full result, and `--sarif FILE` writes a SARIF 2.1.0 file for GitHub's Security tab. No file is written when the check ends in an error.
 
 ### As a GitHub Action
@@ -152,6 +153,7 @@ src/devsecops_assistant/
 ├── analysis.py      reads a folder of reports and merges findings
 ├── rollup.py        groups findings into short summaries
 ├── check.py         the pipeline check, exit codes and SARIF
+├── waivers.py       the waiver file: accepted findings that expire
 ├── scanners/        one reader per format (Trivy, gitleaks, SARIF)
 └── tools/           MCP tools
 tests/               automated tests
@@ -163,10 +165,11 @@ action.yml           the reusable GitHub Action
 
 ## Roadmap
 
-Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep and Checkov), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
+Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep and Checkov), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, accepted findings (waivers with an expiry, and visible suppressions in code), a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
 
 Next:
 - [ ] A tool that reviews a GitHub Actions workflow and reports gaps in the same finding format
+- [ ] A baseline generator that writes waivers for a project's existing findings, so only new ones block
 - [ ] More SARIF scanners, starting with CodeQL, each added with a real sample report
 - [ ] Exploit-likelihood ranking (EPSS and CISA KEV)
 - [ ] Upload SARIF to GitHub's Security tab, once the repository is public

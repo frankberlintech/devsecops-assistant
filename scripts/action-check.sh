@@ -39,6 +39,16 @@ case "${INPUT_SUMMARY:-true}" in
     *) die "'summary' must be exactly true or false." ;;
 esac
 
+if [ -n "${INPUT_WAIVERS_FILE:-}" ]; then
+    args+=("--waivers=$INPUT_WAIVERS_FILE")
+fi
+
+case "${INPUT_STRICT_SUPPRESSIONS:-false}" in
+    true) args+=(--strict-suppressions) ;;
+    false) ;;
+    *) die "'strict-suppressions' must be exactly true or false." ;;
+esac
+
 if [ -n "${INPUT_SARIF_FILE:-}" ]; then
     args+=("--sarif=$INPUT_SARIF_FILE")
 fi
