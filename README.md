@@ -186,7 +186,9 @@ Next:
 
 ## Licence
 
-No licence has been chosen yet, so all rights are reserved for now. One will be added when the project goes open source.
+Apache License 2.0. See [LICENSE](LICENSE) and [decision 0016](docs/adr/0016-apache-2-licence.md). Copyright 2026 Nwaeke Frank.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
 
 ## Author
 

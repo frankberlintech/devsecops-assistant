@@ -165,10 +165,11 @@ def test_the_roadmap_has_no_stale_items():
     assert "CodeQL" in upcoming
 
 
-def test_the_licence_section_is_honest_that_none_is_chosen_yet():
-    section = text().split("## Licence", 1)[1].split("\n## ", 1)[0].lower()
-    assert "no licence" in section
-    assert "open source" in section
+def test_the_licence_section_names_the_licence_and_links_the_files():
+    section = text().split("## Licence", 1)[1].split("\n## ", 1)[0]
+    assert "Apache License 2.0" in section
+    assert "(LICENSE)" in section and "(SECURITY.md)" in section
+    assert "no licence" not in section.lower()
 
 
 def test_the_readme_is_honest_about_sarif_and_private_repositories():
