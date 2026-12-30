@@ -1,5 +1,7 @@
 # DevSecOps Assistant
 
+[![CI status](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml) Apache-2.0 licence. Python 3.13.
+
 A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks, Semgrep, Checkov) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 
 > **Status: early.** Built step by step, test first. What exists is listed below, and so is what does not yet.
@@ -7,6 +9,44 @@ A read-only **MCP server** that lets an AI assistant read security scan results 
 ## Why
 
 Scanners produce long reports in different formats. Juniors don't know where to start. Seniors don't want to read 300 lines. This tool turns any supported report into one common shape, ranks it, and explains it in words anyone can act on.
+
+## Is this for you?
+
+**A good fit if** your pipeline already runs Trivy, gitleaks, Semgrep or Checkov and you want one clear pass or fail verdict, with a short, plain-language list of what to fix first. It suits junior engineers who do not know where to start, and senior engineers who do not want to read 300 lines.
+
+**It is not** a scanner: it finds nothing itself, it reads what your scanners found. It does not replace a security review. It never fixes, deploys or changes anything, and it does not read live Docker or cloud systems yet. See [Limitations](#limitations).
+
+## See it in action
+
+Your pipeline saves scanner reports in a folder. The check reads them and tells the build to pass or fail:
+
+```bash
+uv run devsecops-assistant check sample_reports
+```
+
+The assistant then explains one finding in words an engineer can act on. This is the real output for the first finding in `trivy-requests-sample.json`:
+
+```text
+requests 2.19.0 has a known vulnerability (CVE-2018-18074)
+Why it matters: A known vulnerability means attackers may already know how to exploit this version. This is serious and should be fixed soon.
+What to do:
+  1. Upgrade requests to 2.33.0 or later.
+  2. That one upgrade fixes 5 known issues in this package.
+  3. Run your tests, then redeploy.
+```
+
+A team can accept a finding it has looked at, for a limited time, with a reviewed waiver file ([example](docs/examples/waivers.example.toml)):
+
+```bash
+uv run devsecops-assistant check sample_reports --waivers docs/examples/waivers.example.toml
+```
+
+```text
+Waived (1). These do not block the build:
+  - semgrep demo.eval-use in src/app.py:5. Owner: frank. Expires: 2027-02-01. Reason: Demo only: the input is a fixed string in our own test, never from users.
+```
+
+A waived finding never disappears: it is listed with who accepted it and until when. After the expiry date it counts again. Secrets can never be waived. See [docs/waivers.md](docs/waivers.md).
 
 ## How it works
 
@@ -103,10 +143,10 @@ Options:
 
 ### As a GitHub Action
 
-The repository is also a composite Action. Pin it to a full commit hash, because a tag or branch can be moved by someone else:
+The repository is also a composite Action. Pin it to a full commit hash, because a tag or branch can be moved by someone else. Open the commit you reviewed on GitHub and copy its whole 40-character hash:
 
 ```yaml
-- uses: OWNER/REPO@<full-commit-sha>
+- uses: frankberlintech/devsecops-assistant@<full-commit-sha>
   with:
     reports: ${{ runner.temp }}/reports
     require: trivy,gitleaks
@@ -117,7 +157,7 @@ It needs no secrets and no token, and it does not install or run scanners. All i
 
 ![The review job summary on a GitHub Actions run: Security check PASS, two reports checked, no blocking findings](docs/images/review-summary.png)
 
-Uploading the SARIF file to GitHub's code scanning needs a public repository (or an organisation with GitHub Code Security), so that step waits until this project goes public.
+Uploading the SARIF file to GitHub's code scanning (the Security tab) is planned next. It needs a public repository (or an organisation with GitHub Code Security).
 
 ## Quick start
 
@@ -139,6 +179,33 @@ npx @modelcontextprotocol/inspector uv run devsecops-assistant
 | `AUDIT_LOG_PATH` | Optional, defaults to `logs/audit.jsonl` |
 
 The MCP client passes only a few environment variables to the server. Put settings in `.env`, or pass them with the Inspector's `-e KEY=value`.
+
+## Connect it to an AI client
+
+The server talks to an AI client over MCP, on your own computer. It reads only the folder you give it as `REPORTS_DIR`, and it never writes to it. To try it, clone this repository and point `REPORTS_DIR` at its `sample_reports` folder.
+
+For Claude Code:
+
+```bash
+claude mcp add --transport stdio --env REPORTS_DIR=/absolute/path/to/your/reports \
+  devsecops-assistant -- uv --directory /absolute/path/to/devsecops-assistant run devsecops-assistant
+```
+
+For Claude Desktop, add this to its MCP configuration file (use the full path of `uv`, which `which uv` prints, if the app cannot find it):
+
+```json
+{
+  "mcpServers": {
+    "devsecops-assistant": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/devsecops-assistant", "run", "devsecops-assistant"],
+      "env": { "REPORTS_DIR": "/absolute/path/to/your/reports" }
+    }
+  }
+}
+```
+
+Then ask the assistant what is in your reports and what to fix first. Never put a real token or key in a configuration you share.
 
 ## Project layout
 
@@ -183,6 +250,18 @@ Next:
 - Reads reports only. It does not run scanners, in the server or in the Action.
 - Priority is based on severity and fix availability, not yet on real-world exploitation.
 - Version comparison handles plain dotted versions. Anything else is marked for manual check.
+
+## Contributing
+
+Issues and pull requests are welcome. Please open an issue first for anything bigger than a small fix. The project is built test first: a change adds tests that fail, then the code that makes them pass. Before you open a pull request, run:
+
+```bash
+uv run pytest -q
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+```
+
+Keep demo data fictional and never commit a real secret. To report a security problem, use [SECURITY.md](SECURITY.md), not a public issue.
 
 ## Licence
 
