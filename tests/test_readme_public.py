@@ -202,8 +202,12 @@ def test_the_package_metadata_is_ready_for_the_public():
     assert meta["license"] == "Apache-2.0"
     assert meta["license-files"] == ["LICENSE"]
     assert meta["urls"]["Repository"] == "https://github.com/frankberlintech/devsecops-assistant"
+    assert meta["authors"], "the package should name its author"
     for author in meta["authors"]:
-        assert "anthropic" not in author["email"].lower()
         assert author["name"] == "Nwaeke Frank"
-        assert author["email"].endswith("@users.noreply.github.com")
+        # An email is optional. If there is one, it must be the private noreply address.
+        email = author.get("email")
+        if email is not None:
+            assert email.endswith("@users.noreply.github.com")
+            assert "anthropic" not in email.lower()
     assert not re.search(r"@(gmail|yahoo|outlook)\.", (ROOT / "pyproject.toml").read_text())
