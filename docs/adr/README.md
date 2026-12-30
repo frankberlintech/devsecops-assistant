@@ -20,5 +20,6 @@ Short notes on the important decisions behind this project: what we faced, what 
 | [0014](0014-read-sarif-reports.md) | Read SARIF reports | Accepted |
 | [0015](0015-accept-known-findings.md) | Accept known findings: suppressions in the scanner and a waiver file | Accepted |
 | [0016](0016-apache-2-licence.md) | Release under the Apache License 2.0 | Accepted |
+| [0017](0017-publish-a-static-project-site.md) | Publish a small static project site | Accepted |
 
 New record: copy [0000-template.md](0000-template.md), number it next, and add a row above.

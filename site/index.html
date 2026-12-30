@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>DevSecOps Assistant: security scan results, explained</title>
+<meta name="description" content="A read-only MCP server, pipeline check and GitHub Action that reads Trivy, gitleaks, Semgrep and Checkov results and explains them in plain language. Built test first.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">DevSecOps Assistant</a>
+    <nav aria-label="Sections">
+      <a href="#what">What it does</a>
+      <a href="#demo">See it work</a>
+      <a href="#how">How it works</a>
+      <a href="#safe">Safety</a>
+      <a href="#accept">Waivers</a>
+      <a href="#use">Use it</a>
+      <a href="#status">Status</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+<div class="wrap">
+
+<div class="hero">
+  <span class="badge">Open source, Apache-2.0. Early, built step by step.</span>
+  <h1>Security scan results, explained in plain language.</h1>
+  <p class="lead">Your pipeline already runs scanners. This tool reads what they found, decides what to fix first in code, passes or fails the build, and lets an AI assistant explain each finding to a junior or a senior engineer. It is read-only: it never runs scanners and never changes anything.</p>
+  <a class="button primary" href="https://github.com/frankberlintech/devsecops-assistant">View the code on GitHub</a>
+  <a class="button secondary" href="#demo">See it work</a>
+</div>
+
+<section id="what">
+  <h2>What it does</h2>
+  <p>Scanners write long reports in different formats. Juniors do not know where to start. Seniors do not want to read 300 lines. This tool turns every supported report into one common shape and ranks it.</p>
+  <div class="cards">
+    <div class="card"><h3>Reads reports</h3><p>Trivy, gitleaks, Semgrep and Checkov results, from JSON and SARIF files your pipeline saves.</p></div>
+    <div class="card"><h3>Decides in code</h3><p>Priority (do first, do soon, plan) is computed by reviewed code. The AI never decides what is urgent.</p></div>
+    <div class="card"><h3>Explains in words</h3><p>Each finding gets a headline, why it matters and what to do, written from reviewed templates.</p></div>
+    <div class="card"><h3>Gates the build</h3><p>A <code>check</code> command and a reusable GitHub Action pass or fail the build, with clear exit codes.</p></div>
+  </div>
+</section>
+
+<section id="demo">
+  <h2>See it work</h2>
+  <p>This is real output from the sample reports in the repository, which hold fake findings on purpose. The check reads six reports and tells the build to fail:</p>
+  <pre><code>$ uv run devsecops-assistant check sample_reports
+
+RESULT: FAIL
+Policy: fail when any finding is HIGH or above, and when any secret is found.
+Reports checked: 6. Blocking findings: 21.
+
+gitleaks-sample.json (gitleaks): Found 2 issues in this gitleaks report (3 results, 1 was a repeat): 2 to do first.
+  - [Do first] Rotate the 2 secrets found in app/config.py at the service that issued them, then remove them from the code and from git history.
+  - [Do first] Rotate the secret found in deploy/settings.py at the service that issued it, then remove it from the code and from git history.
+
+trivy-requests-sample.json (trivy): Found 5 issues in this trivy report: 1 to do first, 4 to do soon.
+  - [Do first] Upgrade requests from 2.19.0 to 2.33.0 or later.</code></pre>
+  <p>The assistant then explains one finding in words an engineer can act on:</p>
+  <pre><code>requests 2.19.0 has a known vulnerability (CVE-2018-18074)
+Why it matters: A known vulnerability means attackers may already know how to exploit this version. This is serious and should be fixed soon.
+What to do:
+  1. Upgrade requests to 2.33.0 or later.
+  2. That one upgrade fixes 5 known issues in this package.
+  3. Run your tests, then redeploy.</code></pre>
+  <p>In this repository's own pipeline, the same check writes a summary on every run:</p>
+  <figure>
+    <img src="images/review-summary.png" alt="The review job summary on a GitHub Actions run: Security check PASS, two reports checked, no blocking findings" width="900">
+    <figcaption>The summary from this project's own pipeline.</figcaption>
+  </figure>
+</section>
+
+<section id="how">
+  <h2>How it works</h2>
+  <p>Scanners run in your pipeline, not in this tool. The tool only reads the report files they leave behind.</p>
+  <ol class="flow">
+    <li><strong>Your pipeline runs the scanners</strong><span>Trivy, gitleaks, Semgrep, Checkov. Their reports go into one folder.</span></li>
+    <li><strong>One reader per scanner</strong><span>Each report is checked and turned into the same finding shape. An unknown or damaged report is an error, never "clean".</span></li>
+    <li><strong>Code ranks the findings</strong><span>Secrets and critical issues come first. Repeats are merged, and one upgrade can cover many findings.</span></li>
+    <li><strong>Reviewed templates write the advice</strong><span>The wording comes from templates a person reviewed, not from a model.</span></li>
+    <li><strong>The check or the AI assistant reports it</strong><span>The check exits 0, 1 or 2. The MCP tools let an AI chat explain the same findings.</span></li>
+  </ol>
+</section>
+
+<section id="safe">
+  <h2>Built to be safe</h2>
+  <p>A tool that reads other tools' output has to treat that output as untrusted. These rules are tested, not just written down:</p>
+  <ul class="plain">
+    <li><strong>Code decides, the model explains.</strong> The AI cannot raise or lower a priority.</li>
+    <li><strong>Read-only.</strong> No tool writes to your systems. The server reads one folder you choose.</li>
+    <li><strong>Scanner text is untrusted.</strong> It is cleaned, length-limited and kept apart from the tool's own wording, so a hostile report cannot give the assistant orders.</li>
+    <li><strong>Unknown means error.</strong> A report the tool cannot read fails the build. It is never reported as clean.</li>
+    <li><strong>No secret values in output.</strong> A final guard blocks them, and secrets can never be waived.</li>
+    <li><strong>Path tricks are refused.</strong> Names are checked, and paths outside the reports folder and symlinks are rejected.</li>
+    <li><strong>Every call is logged.</strong> One JSON line per tool call.</li>
+    <li><strong>A safe pipeline for the project itself.</strong> Actions are pinned to full commit hashes, permissions are read-only, and the whole git history is scanned for secrets.</li>
+  </ul>
+  <p>Each design choice has a short written record: <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/docs/adr/README.md">design decisions</a>. To report a security problem, use the <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/SECURITY.md">security policy</a>.</p>
+</section>
+
+<section id="accept">
+  <h2>Accept a known finding, for a limited time</h2>
+  <p>Sometimes a finding is a false alarm, or a risk the team has chosen to live with for now. A reviewed waiver file lets a build pass without hiding anything:</p>
+  <pre><code>[[waiver]]
+scanner = &quot;semgrep&quot;
+id      = &quot;demo.eval-use&quot;
+path    = &quot;src/app.py&quot;
+reason  = &quot;Demo only: the input is a fixed string in our own test, never from users.&quot;
+owner   = &quot;frank&quot;
+created = 2026-12-01
+expires = 2027-02-01</code></pre>
+  <pre><code>$ uv run devsecops-assistant check sample_reports --waivers waivers.toml
+
+Waived (1). These do not block the build:
+  - semgrep demo.eval-use in src/app.py:5. Owner: frank. Expires: 2027-02-01. Reason: Demo only: the input is a fixed string in our own test, never from users.</code></pre>
+  <p>A waived finding is always listed with who accepted it and until when. After the expiry date it counts again. Critical findings can only be waived for 30 days, and secrets can never be waived. <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/docs/waivers.md">Read the waiver guide</a>.</p>
+</section>
+
+<section id="use">
+  <h2>Use it</h2>
+  <h3>In a pipeline</h3>
+  <table>
+    <thead><tr><th>Exit code</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td><code>0</code></td><td>Pass: nothing at or above the limit, and no secret</td></tr>
+      <tr><td><code>1</code></td><td>Fail: at least one blocking finding</td></tr>
+      <tr><td><code>2</code></td><td>Error: a report is missing, unknown or damaged. An error is never a pass</td></tr>
+    </tbody>
+  </table>
+  <p>The repository is also a reusable GitHub Action. Pin it to a full commit hash, because a tag or branch can be moved by someone else:</p>
+  <pre><code>- uses: frankberlintech/devsecops-assistant@&lt;full-commit-sha&gt;
+  with:
+    reports: ${{ runner.temp }}/reports
+    require: trivy,gitleaks
+    fail-on: high</code></pre>
+  <h3>With an AI assistant</h3>
+  <p>The same engine is an MCP server that an AI client can use to explain your reports. It runs on your computer and reads only the folder you give it. The setup for Claude Code and Claude Desktop is in the <a href="https://github.com/frankberlintech/devsecops-assistant#connect-it-to-an-ai-client">README</a>.</p>
+</section>
+
+<section id="status">
+  <h2>Status and what comes next</h2>
+  <p class="note"><strong>Early.</strong> It is built step by step, test first, and each step is a reviewed pull request with five automatic checks. What exists is listed here, and so is what does not.</p>
+  <h3>Built</h3>
+  <ul class="plain">
+    <li>Readers for Trivy, gitleaks, Semgrep and Checkov reports</li>
+    <li>Priority, merged duplicates and upgrade suggestions</li>
+    <li>MCP tools with guided and summary output, and an audit log</li>
+    <li>The pipeline check with exit codes, Markdown, JSON and SARIF output</li>
+    <li>Waivers with expiry dates, and visible suppressions in code</li>
+    <li>A reusable GitHub Action</li>
+  </ul>
+  <h3>Next</h3>
+  <ul class="plain">
+    <li>A tool that reviews GitHub Actions workflows and reports gaps in the same finding format</li>
+    <li>A baseline generator, so a project with old findings blocks only new ones</li>
+    <li>More SARIF scanners, starting with CodeQL</li>
+    <li>Exploit-likelihood ranking (EPSS and CISA KEV)</li>
+    <li>Docker tools and live cloud alerts, then secure pipeline and infrastructure designs delivered as pull requests for human review, never applied by the assistant</li>
+  </ul>
+  <h3>Limits today</h3>
+  <ul class="plain">
+    <li>It reads reports only. It does not run scanners, in the server or in the Action.</li>
+    <li>Priority is based on severity and fix availability, not yet on real-world exploitation.</li>
+    <li>It does not read live Docker or cloud systems yet.</li>
+  </ul>
+</section>
+
+</div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Built by Nwaeke Frank (<a href="https://github.com/frankberlintech">@frankberlintech</a>), Owerri, Nigeria.</p>
+    <p><a href="https://github.com/frankberlintech/devsecops-assistant">Source code</a> · <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/LICENSE">Apache License 2.0</a> · <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/SECURITY.md">Security policy</a></p>
+    <p>This page loads nothing from other sites and uses no scripts or trackers.</p>
+  </div>
+</footer>
+</body>
+</html>
