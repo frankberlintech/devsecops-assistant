@@ -17,7 +17,7 @@ def test_the_page_has_a_title_and_a_copyable_example():
     page = text()
     assert page.startswith("# ")
     assert "```yaml" in page
-    assert "uses: OWNER/REPO@<full-commit-sha>" in page
+    assert "uses: frankberlintech/devsecops-assistant@<full-commit-sha>" in page
 
 
 def test_no_example_uses_a_moving_reference():

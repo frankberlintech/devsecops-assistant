@@ -44,6 +44,8 @@ def test_the_main_sections_are_present():
     found = headings()
     for wanted in (
         "Why",
+        "Is this for you?",
+        "See it in action",
         "How it works",
         "Design principles",
         "Guardrails",
@@ -51,9 +53,11 @@ def test_the_main_sections_are_present():
         "Supported scanners",
         "Use it in a pipeline",
         "Quick start",
+        "Connect it to an AI client",
         "Project layout",
         "Roadmap",
         "Limitations",
+        "Contributing",
         "Licence",
         "Author",
         "Design decisions",

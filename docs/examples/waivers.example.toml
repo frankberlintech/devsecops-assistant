@@ -1,0 +1,12 @@
+# An example waiver file for `devsecops-assistant check --waivers`.
+# Copy it, change every value, and keep the real one in your repository under review.
+# Dates must be real dates. A waiver ends the day after `expires`, and the finding counts again.
+
+[[waiver]]
+scanner = "semgrep"
+id      = "demo.eval-use"
+path    = "src/app.py"
+reason  = "Demo only: the input is a fixed string in our own test, never from users."
+owner   = "frank"
+created = 2026-12-01
+expires = 2027-02-01

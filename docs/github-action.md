@@ -35,14 +35,14 @@ jobs:
             --output "$RUNNER_TEMP/reports/trivy.json" .
 
       - name: Review the results
-        uses: OWNER/REPO@<full-commit-sha>
+        uses: frankberlintech/devsecops-assistant@<full-commit-sha>
         with:
           reports: ${{ runner.temp }}/reports
           require: trivy,gitleaks
           fail-on: high
 ```
 
-Replace `OWNER/REPO` with the repository that holds this Action, and `<full-commit-sha>` with the commit you reviewed. Install the scanners at a fixed version and check their checksum, as our own pipeline does (see [the secure pipeline guide](secure-pipeline.md)).
+Replace `<full-commit-sha>` with the commit you reviewed. Install the scanners at a fixed version and check their checksum, as our own pipeline does (see [the secure pipeline guide](secure-pipeline.md)).
 
 ## Pin the Action to a full commit hash
 
