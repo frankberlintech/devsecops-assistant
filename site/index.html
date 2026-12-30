@@ -7,6 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <title>DevSecOps Assistant: security scan results, explained</title>
 <meta name="description" content="A read-only MCP server, pipeline check and GitHub Action that reads Trivy, gitleaks, Semgrep and Checkov results and explains them in plain language. Built test first.">
+<link rel="icon" type="image/svg+xml" href="images/favicon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -34,23 +35,24 @@
   <p class="lead">Your pipeline already runs scanners. This tool reads what they found, decides what to fix first in code, passes or fails the build, and lets an AI assistant explain each finding to a junior or a senior engineer. It is read-only: it never runs scanners and never changes anything.</p>
   <a class="button primary" href="https://github.com/frankberlintech/devsecops-assistant">View the code on GitHub</a>
   <a class="button secondary" href="#demo">See it work</a>
+  <img class="hero-art" src="images/hero.svg" alt="Four scanner reports (Trivy, gitleaks, Semgrep, Checkov) go into the tool, which ranks them and returns a pass or fail" width="900" height="300">
 </div>
 
 <section id="what">
   <h2>What it does</h2>
   <p>Scanners write long reports in different formats. Juniors do not know where to start. Seniors do not want to read 300 lines. This tool turns every supported report into one common shape and ranks it.</p>
   <div class="cards">
-    <div class="card"><h3>Reads reports</h3><p>Trivy, gitleaks, Semgrep and Checkov results, from JSON and SARIF files your pipeline saves.</p></div>
-    <div class="card"><h3>Decides in code</h3><p>Priority (do first, do soon, plan) is computed by reviewed code. The AI never decides what is urgent.</p></div>
-    <div class="card"><h3>Explains in words</h3><p>Each finding gets a headline, why it matters and what to do, written from reviewed templates.</p></div>
-    <div class="card"><h3>Gates the build</h3><p>A <code>check</code> command and a reusable GitHub Action pass or fail the build, with clear exit codes.</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg><h3>Reads reports</h3><p>Trivy, gitleaks, Semgrep and Checkov results, from JSON and SARIF files your pipeline saves.</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 5 3.400 8 8 9 4.600-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><h3>Decides in code</h3><p>Priority (do first, do soon, plan) is computed by reviewed code. The AI never decides what is urgent.</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><h3>Explains in words</h3><p>Each finding gets a headline, why it matters and what to do, written from reviewed templates.</p></div>
+    <div class="card"><svg aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg><h3>Gates the build</h3><p>A <code>check</code> command and a reusable GitHub Action pass or fail the build, with clear exit codes.</p></div>
   </div>
 </section>
 
 <section id="demo">
   <h2>See it work</h2>
   <p>This is real output from the sample reports in the repository, which hold fake findings on purpose. The check reads six reports and tells the build to fail:</p>
-  <pre><code>$ uv run devsecops-assistant check sample_reports
+  <pre class="terminal"><code>$ uv run devsecops-assistant check sample_reports
 
 RESULT: FAIL
 Policy: fail when any finding is HIGH or above, and when any secret is found.
@@ -115,7 +117,7 @@ reason  = &quot;Demo only: the input is a fixed string in our own test, never fr
 owner   = &quot;frank&quot;
 created = 2026-12-01
 expires = 2027-02-01</code></pre>
-  <pre><code>$ uv run devsecops-assistant check sample_reports --waivers waivers.toml
+  <pre class="terminal"><code>$ uv run devsecops-assistant check sample_reports --waivers waivers.toml
 
 Waived (1). These do not block the build:
   - semgrep demo.eval-use in src/app.py:5. Owner: frank. Expires: 2027-02-01. Reason: Demo only: the input is a fixed string in our own test, never from users.</code></pre>
@@ -176,7 +178,7 @@ Waived (1). These do not block the build:
 
 <footer>
   <div class="wrap">
-    <p>Built by Nwaeke Frank (<a href="https://github.com/frankberlintech">@frankberlintech</a>), Owerri, Nigeria.</p>
+    <p>Built by Nwaeke Frank (<a href="https://github.com/frankberlintech">@frankberlintech</a>), Nigeria.</p>
     <p><a href="https://github.com/frankberlintech/devsecops-assistant">Source code</a> · <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/LICENSE">Apache License 2.0</a> · <a href="https://github.com/frankberlintech/devsecops-assistant/blob/master/SECURITY.md">Security policy</a></p>
     <p>This page loads nothing from other sites and uses no scripts or trackers.</p>
   </div>

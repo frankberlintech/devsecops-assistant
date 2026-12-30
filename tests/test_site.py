@@ -101,7 +101,13 @@ def test_the_site_is_small():
 
 def test_the_site_holds_no_unexpected_files():
     names = {str(f.relative_to(SITE)) for f in SITE.rglob("*") if f.is_file()}
-    assert names == {"index.html", "style.css", "images/review-summary.png"}
+    assert names == {
+        "index.html",
+        "style.css",
+        "images/review-summary.png",
+        "images/hero.svg",
+        "images/favicon.svg",
+    }
 
 
 # ---------- safety: nothing runs, nothing loads from elsewhere ----------
@@ -137,9 +143,8 @@ def test_the_page_sends_no_referrer():
 
 def test_nothing_is_loaded_from_another_site():
     for link in page().all("link"):
-        assert link["rel"] == "stylesheet" and not link["href"].startswith(
-            ("http:", "https:", "//")
-        )
+        assert link["rel"] in ("stylesheet", "icon")
+        assert not link["href"].startswith(("http:", "https:", "//"))
     for image in page().all("img"):
         assert not image["src"].startswith(("http:", "https:", "//"))
     assert "@import" not in (SITE / "style.css").read_text()
@@ -370,3 +375,45 @@ def test_the_decision_record_exists_and_is_indexed():
 
 def test_the_readme_links_to_the_site():
     assert f"[Project site]({SITE_URL})" in (ROOT / "README.md").read_text()
+
+
+# ---------- polish: country only, graphics that stay safe ----------
+
+
+def test_the_footer_names_the_country_but_not_the_city():
+    text = raw()
+    assert "Nigeria" in text
+    for city in ("Owerri", "Imo"):
+        assert city not in text
+    assert "Owerri" not in (ROOT / "README.md").read_text()
+
+
+def test_the_hero_picture_and_the_icon_are_local_and_described():
+    hero = next(i for i in page().all("img") if i["src"] == "images/hero.svg")
+    assert len(hero["alt"]) > 20
+    icons = [lk for lk in page().all("link") if "icon" in lk.get("rel", "")]
+    assert [i["href"] for i in icons] == ["images/favicon.svg"]
+
+
+@pytest.mark.parametrize("name", ["hero.svg", "favicon.svg"])
+def test_the_svg_files_hold_no_scripts_or_outside_references(name):
+    svg = (SITE / "images" / name).read_text().lower()
+    assert svg.lstrip().startswith("<svg")
+    for bad in (
+        "<script",
+        "onload",
+        "onclick",
+        "javascript:",
+        "http://www.w3.org/1999/xlink",
+        "<image",
+        "<foreignobject",
+    ):
+        assert bad not in svg
+    assert not re.search(r"(href|src)\s*=\s*[\"']https?:", svg)
+    assert not re.search(r"url\(\s*[\"']?https?:", svg)
+
+
+def test_decorative_icons_are_hidden_from_screen_readers():
+    text = raw()
+    assert text.count("<svg") >= 4
+    assert text.count("<svg") == text.count('<svg aria-hidden="true"')
