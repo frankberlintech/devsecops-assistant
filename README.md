@@ -1,6 +1,6 @@
 # DevSecOps Assistant
 
-[![CI status](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml) Apache-2.0 licence. Python 3.13.
+[![CI status](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml) Apache-2.0 licence. Python 3.13. [Project site](https://frankberlintech.github.io/devsecops-assistant/).
 
 A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks, Semgrep, Checkov) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 

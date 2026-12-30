@@ -21,15 +21,37 @@ def test_every_action_is_pinned_to_a_full_commit_sha():
                 )
 
 
+# The only write access any workflow may ask for: the Pages deploy job, and nothing else.
+ALLOWED_WRITES = {"pages.yml": {"pages", "id-token"}}
+
+
 def test_default_permissions_are_read_only():
     for path in WORKFLOWS:
         text = path.read_text()
         assert re.search(r"(?m)^permissions:\s*\n\s+contents:\s*read\s*$", text), path.name
-        assert "write" not in text.lower().replace(
-            "write-all", "WRITE"
-        ) or "write" not in re.findall(r"(?m)^\s+[\w-]+:\s*(write\S*)", text), (
-            f"{path.name} grants write access"
+        # No top-level grant other than contents: read.
+        top = re.search(r"(?m)^permissions:\s*\n((?:[ \t]+\S.*\n)+)", text)
+        assert top and top.group(1).strip() == "contents: read", path.name
+        granted = set(re.findall(r"(?m)^\s+([\w-]+):\s*write\b", text))
+        assert granted <= ALLOWED_WRITES.get(path.name, set()), (
+            f"{path.name} grants write access to: {sorted(granted)}"
         )
+        assert "write-all" not in text and "permissions: write" not in text
+
+
+def test_the_publishing_job_is_the_only_one_with_write_access():
+    text = (ROOT / ".github" / "workflows" / "pages.yml").read_text()
+    build = re.search(r"(?ms)^  build:\s*$(.*?)(?=^  deploy:)", text).group(1)
+    assert "write" not in build
+    assert "permissions:" not in build  # the build job keeps the read-only default
+    deploy = re.search(r"(?ms)^  deploy:\s*$(.*)", text).group(1)
+    assert re.search(r"(?m)^      pages: write", deploy)
+    assert re.search(r"(?m)^      id-token: write", deploy)
+
+
+def test_the_ci_workflow_asks_for_no_write_access_at_all():
+    text = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
+    assert not re.search(r"(?m)^\s+[\w-]+:\s*write\b", text)
 
 
 def test_untrusted_pull_request_code_never_gets_secrets():
