@@ -48,7 +48,11 @@ The project reviews its own workflow files this way. The `review` job in `.githu
 - zizmor is a locked development dependency (`pyproject.toml` and `uv.lock`), so its version and file hashes are fixed. After you update the project, run `uv sync` to install it.
 - It runs offline and gets no token or secret.
 - A test (`tests/test_zizmor_pipeline.py`) runs the real zizmor on the real workflow files and checks that they pass this review.
-- zizmor shows only its default ("regular") findings. Style-level notes, such as a workflow without a name, appear only with `--persona pedantic`. If you want them, add the option to the command.
+- zizmor runs in its default mode here. See the next section for what that mode leaves out.
+
+## What zizmor's default mode does not show
+
+In its default mode, zizmor does not report a top-level `permissions: write-all`. The same mistake at job level is reported as HIGH. To include the top-level case, add `--persona pedantic` to the command. That mode also adds style notes, such as a workflow or a job without a name. They are rated Informational or Low, so with `fail-on: high` they never fail the build, but they do appear in the list of findings. On this project's own workflows the stricter mode reports nine notes in all, none above Low.
 
 ## A known limit: inline ignores are invisible
 

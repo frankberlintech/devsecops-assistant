@@ -44,9 +44,39 @@ jobs:
 
 Replace `<full-commit-sha>` with the commit you reviewed. Install the scanners at a fixed version and check their checksum, as our own pipeline does (see [the secure pipeline guide](secure-pipeline.md)).
 
+This example uses two scanners to stay short. For all five, copy the complete job from [`examples/review-job.yml`](examples/review-job.yml). It is audited by zizmor in this project's tests, like any workflow we ship.
+
+## The scanners and how to run each one
+
+Run the scanners in your own steps, save every report in one folder, then let the Action read the folder. These are the commands, checked against the real tools. `reports/` stands for your report folder.
+
+| `require:` name | Report file | What it checks | Command |
+|---|---|---|---|
+| `trivy` | `.json` | Vulnerable libraries | `trivy fs --scanners vuln --ignore-unfixed --format json --output reports/trivy.json .` |
+| `gitleaks` | `.json` | Secrets in the whole git history | `gitleaks git --redact --exit-code 0 --report-format json --report-path reports/gitleaks.json .` |
+| `semgrep` | `.sarif` | Flaws in your own code | `semgrep scan --config p/default --sarif --output reports/semgrep.sarif --metrics off .` |
+| `checkov` | `.sarif` | Terraform, Kubernetes and Dockerfile misconfigurations | `checkov -d . -o sarif --output-file-path reports --soft-fail` |
+| `zizmor` | `.sarif` | GitHub Actions workflow files | `zizmor --offline --format sarif . > reports/zizmor.sarif` |
+
+Checkov names its report `results_sarif.sarif` inside the folder you give it. That is fine, because the Action reads every `.json` and `.sarif` file in the folder and finds out which scanner made it from the content.
+
+**A scanner must not decide the result.** Every command above is written so its step succeeds even when it finds problems: `--exit-code 0`, `--soft-fail`, or because the tool exits 0 when it writes SARIF. Then one step applies one policy to all the reports: `check` decides. If you let each scanner's exit code decide, you get five different rules, and a scanner that crashes can look like a pass. A scanner that fails to run still fails its own step.
+
+zizmor's default mode does not report a top-level `permissions: write-all`. Add `--persona pedantic` to include it. See [workflow review](workflow-review.md).
+
 ## Pin the Action to a full commit hash
 
 Always write the full 40-character commit hash after the `@`, never a branch or a tag. A tag or a branch can be moved by someone else, and then your pipeline would run code you never reviewed. A full commit hash cannot be moved. To find it, open the commit on GitHub and copy the whole hash, or run `git rev-parse HEAD` in a clone at the commit you reviewed.
+
+## Questions teams ask
+
+**Which Python do I need?** None in your project. The Action installs uv, and uv provides Python 3.13 for the tool in a separate environment. For the Action, your project's Python version does not matter (a project on Python 3.12 works), and nothing is installed into your project. Python 3.13 and uv are only needed to run the MCP server on your own machine.
+
+**Do I need an account, a token or an AI model?** No. The Action reads files. No token, no account and no model. It does not send your reports anywhere.
+
+**Where do I get the commit hash?** In a clone of this repository at the commit you reviewed, run `git rev-parse HEAD`. It prints the full 40-character hash. Use that, never a tag or a branch name.
+
+**I do not use Terraform, Docker or Kubernetes. Do I need Checkov?** No. To skip any scanner, delete its command from the job and remove its name from `require`. (Checkov in a project with no infrastructure files still writes an empty report, so keeping it does no harm. It only costs time.)
 
 ## Inputs
 
