@@ -274,7 +274,7 @@ ADR = ROOT / "docs" / "adr" / "0018-read-zizmor-reports.md"
 def test_the_workflow_guide_tells_the_truth_about_zizmors_default_mode():
     text = " ".join(WORKFLOW_GUIDE.read_text().split())
     assert "permissions: write-all" in text
-    assert "--persona pedantic" in text
+    assert "`pedantic`" in text and "`regular`" in text
     assert "job level" in text or "job-level" in text
     assert "never fail the build" in text  # the extra notes are low and cannot block
 
@@ -285,6 +285,6 @@ def test_the_decision_record_lists_the_default_mode_limit():
     assert "--persona pedantic" in text
 
 
-def test_the_adopter_table_row_for_zizmor_points_at_the_stricter_mode():
+def test_the_adopter_table_row_for_zizmor_points_at_the_persona_setting():
     text = section(DOC.read_text(), TABLE)
-    assert "--persona pedantic" in text
+    assert "ZIZMOR_PERSONA" in text and "pedantic" in text

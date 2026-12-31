@@ -110,7 +110,7 @@ A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses
 
 **How.** Run a scanner built for workflow files, such as zizmor, in the first stage next to the other source scanners. Save its report as a file, run it offline so it needs no token, and let the one review step decide pass or fail, because zizmor itself exits 0 when it writes a report.
 
-**In our CI.** The job `review` runs `uv run --locked zizmor --offline --format sarif` on the repository and saves the report next to the others. zizmor comes from the lock file, so its version and file hashes are fixed. The report is required by `require: trivy,gitleaks,zizmor`, so a missing report is an error. See [reviewing workflows](workflow-review.md).
+**In our CI.** The job `review` runs `uv run --locked zizmor --offline --persona "$ZIZMOR_PERSONA" --format sarif` on the repository and saves the report next to the others. The setting `ZIZMOR_PERSONA` is `pedantic` here, the most thorough everyday choice. zizmor comes from the lock file, so its version and file hashes are fixed. The report is required by `require: trivy,gitleaks,zizmor`, so a missing report is an error. See [reviewing workflows](workflow-review.md).
 
 ## Not in our pipeline yet
 
