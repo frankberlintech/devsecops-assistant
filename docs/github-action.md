@@ -62,7 +62,7 @@ Checkov names its report `results_sarif.sarif` inside the folder you give it. Th
 
 **A scanner must not decide the result.** Every command above is written so its step succeeds even when it finds problems: `--exit-code 0`, `--soft-fail`, or because the tool exits 0 when it writes SARIF. Then one step applies one policy to all the reports: `check` decides. If you let each scanner's exit code decide, you get five different rules, and a scanner that crashes can look like a pass. A scanner that fails to run still fails its own step.
 
-zizmor's default mode does not report a top-level `permissions: write-all`. Add `--persona pedantic` to include it. See [workflow review](workflow-review.md).
+zizmor's default level (`regular`) does not report a top-level `permissions: write-all`. The example job keeps one setting, `ZIZMOR_PERSONA`, in the scan step: change `regular` to `pedantic` to include it. See [workflow review](workflow-review.md).
 
 ## Pin the Action to a full commit hash
 

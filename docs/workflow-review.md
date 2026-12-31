@@ -48,11 +48,17 @@ The project reviews its own workflow files this way. The `review` job in `.githu
 - zizmor is a locked development dependency (`pyproject.toml` and `uv.lock`), so its version and file hashes are fixed. After you update the project, run `uv sync` to install it.
 - It runs offline and gets no token or secret.
 - A test (`tests/test_zizmor_pipeline.py`) runs the real zizmor on the real workflow files and checks that they pass this review.
-- zizmor runs in its default mode here. See the next section for what that mode leaves out.
+- The `review` job sets `ZIZMOR_PERSONA: pedantic`. See the next section for what that changes.
 
-## What zizmor's default mode does not show
+## Choosing how much zizmor reports
 
-In its default mode, zizmor does not report a top-level `permissions: write-all`. The same mistake at job level is reported as HIGH. To include the top-level case, add `--persona pedantic` to the command. That mode also adds style notes, such as a workflow or a job without a name. They are rated Informational or Low, so with `fail-on: high` they never fail the build, but they do appear in the list of findings. On this project's own workflows the stricter mode reports nine notes in all, none above Low.
+zizmor calls its levels of detail "personas", and you choose one with `--persona`. In the example job and in this project's pipeline, one visible setting, `ZIZMOR_PERSONA`, holds the choice, so changing it is a one-word edit. Our tool does not run zizmor, so the choice is made in the step that runs it.
+
+- `regular` is zizmor's default. It reports the clear problems and leaves out a top-level `permissions: write-all`. The same mistake at job level is reported as HIGH. The example job starts here, so adopting it causes few surprises.
+- `pedantic` adds style notes, such as a workflow or a job without a name, and it also reports a top-level `permissions: write-all` as HIGH. The style notes are rated Informational or Low, so with `fail-on: high` they never fail the build, but they do appear in the list of findings. This project uses `pedantic`. On its own workflows that gives nine notes in all, none above Low.
+- `auditor` is zizmor's most detailed level. We checked it only on this project's workflows, where it gave the same nine notes as `pedantic`. We did not check how the two differ elsewhere, so read zizmor's documentation before choosing it.
+
+A good path for a new team: start with `regular`, fix what it finds, then move to `pedantic` and fix or accept what appears.
 
 ## A known limit: inline ignores are invisible
 

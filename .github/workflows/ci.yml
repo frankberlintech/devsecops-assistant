@@ -131,14 +131,18 @@ jobs:
       # --redact keeps secret values out of the saved report and the logs.
       # zizmor audits our own workflow files. It runs offline, with no token. With
       # --format sarif it always exits 0 when it ran, so `check` below decides pass or fail.
+      # ZIZMOR_PERSONA is the one setting for how much zizmor reports: regular, pedantic or
+      # auditor. This project uses pedantic, which also reports a top-level full-write permission.
       - name: Scan and save the reports
+        env:
+          ZIZMOR_PERSONA: pedantic
         run: |
           mkdir "$RUNNER_TEMP/reports"
           "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 0 \
             --report-format json --report-path "$RUNNER_TEMP/reports/gitleaks.json" .
           "$RUNNER_TEMP/trivy" fs --scanners vuln --ignore-unfixed --no-progress \
             --skip-dirs .git --format json --output "$RUNNER_TEMP/reports/trivy.json" .
-          uv run --locked zizmor --offline --format sarif . > "$RUNNER_TEMP/reports/zizmor.sarif"
+          uv run --locked zizmor --offline --persona "$ZIZMOR_PERSONA" --format sarif . > "$RUNNER_TEMP/reports/zizmor.sarif"
 
       # Our own reusable Action (decision 0013). It sets up uv and runs `check`.
       - name: Review the results with our own tool
