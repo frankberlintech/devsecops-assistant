@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>DevSecOps Assistant: security scan results, explained</title>
-<meta name="description" content="A read-only MCP server, pipeline check and GitHub Action that reads Trivy, gitleaks, Semgrep and Checkov results and explains them in plain language. Built test first.">
+<meta name="description" content="A read-only MCP server, pipeline check and GitHub Action that reads Trivy, gitleaks, Semgrep, Checkov and zizmor results and explains them in plain language. Built test first.">
 <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -82,7 +82,7 @@ What to do:
   <h2>How it works</h2>
   <p>Scanners run in your pipeline, not in this tool. The tool only reads the report files they leave behind.</p>
   <ol class="flow">
-    <li><strong>Your pipeline runs the scanners</strong><span>Trivy, gitleaks, Semgrep, Checkov. Their reports go into one folder.</span></li>
+    <li><strong>Your pipeline runs the scanners</strong><span>Trivy, gitleaks, Semgrep, Checkov, zizmor. Their reports go into one folder.</span></li>
     <li><strong>One reader per scanner</strong><span>Each report is checked and turned into the same finding shape. An unknown or damaged report is an error, never "clean".</span></li>
     <li><strong>Code ranks the findings</strong><span>Secrets and critical issues come first. Repeats are merged, and one upgrade can cover many findings.</span></li>
     <li><strong>Reviewed templates write the advice</strong><span>The wording comes from templates a person reviewed, not from a model.</span></li>
@@ -150,7 +150,7 @@ Waived (1). These do not block the build:
   <p class="note"><strong>Early.</strong> It is built step by step, test first, and each step is a reviewed pull request with five automatic checks. What exists is listed here, and so is what does not.</p>
   <h3>Built</h3>
   <ul class="plain">
-    <li>Readers for Trivy, gitleaks, Semgrep and Checkov reports</li>
+    <li>Readers for Trivy, gitleaks, Semgrep, Checkov and zizmor (GitHub Actions workflow) reports</li>
     <li>Priority, merged duplicates and upgrade suggestions</li>
     <li>MCP tools with guided and summary output, and an audit log</li>
     <li>The pipeline check with exit codes, Markdown, JSON and SARIF output</li>
@@ -159,7 +159,7 @@ Waived (1). These do not block the build:
   </ul>
   <h3>Next</h3>
   <ul class="plain">
-    <li>A tool that reviews GitHub Actions workflows and reports gaps in the same finding format</li>
+    <li>Run zizmor in this project's own pipeline and require its report, so the project is its own first user for workflow review</li>
     <li>A baseline generator, so a project with old findings blocks only new ones</li>
     <li>More SARIF scanners, starting with CodeQL</li>
     <li>Exploit-likelihood ranking (EPSS and CISA KEV)</li>

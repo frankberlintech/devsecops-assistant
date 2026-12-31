@@ -1,0 +1,14 @@
+# FAKE and deliberately insecure. This file exists only so zizmor can produce a real
+# report for the tests. It is not a workflow of this repository and never runs.
+name: demo
+on: pull_request_target
+permissions: write-all
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: echo "${{ github.event.pull_request.title }}"
+      - uses: some-org/some-action@main

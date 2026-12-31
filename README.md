@@ -2,7 +2,7 @@
 
 [![CI status](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml/badge.svg)](https://github.com/frankberlintech/devsecops-assistant/actions/workflows/ci.yml) Apache-2.0 licence. Python 3.13. [Project site](https://frankberlintech.github.io/devsecops-assistant/).
 
-A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks, Semgrep, Checkov) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
+A read-only **MCP server** that lets an AI assistant read security scan results (Trivy, gitleaks, Semgrep, Checkov, zizmor) and explain them in plain language to junior and senior engineers. The same engine is also a **pipeline check** (`check`) and a **reusable GitHub Action** that pass or fail a build. It never runs scanners and never changes anything. Trusted code decides priorities. The AI only explains.
 
 > **Status: early.** Built step by step, test first. What exists is listed below, and so is what does not yet.
 
@@ -12,7 +12,7 @@ Scanners produce long reports in different formats. Juniors don't know where to 
 
 ## Is this for you?
 
-**A good fit if** your pipeline already runs Trivy, gitleaks, Semgrep or Checkov and you want one clear pass or fail verdict, with a short, plain-language list of what to fix first. It suits junior engineers who do not know where to start, and senior engineers who do not want to read 300 lines.
+**A good fit if** your pipeline already runs Trivy, gitleaks, Semgrep, Checkov or zizmor and you want one clear pass or fail verdict, with a short, plain-language list of what to fix first. It suits junior engineers who do not know where to start, and senior engineers who do not want to read 300 lines.
 
 **It is not** a scanner: it finds nothing itself, it reads what your scanners found. It does not replace a security review. It never fixes, deploys or changes anything, and it does not read live Docker or cloud systems yet. See [Limitations](#limitations).
 
@@ -108,9 +108,10 @@ flowchart TD
 | gitleaks | Secrets in code and history | Built |
 | Semgrep | Code issues, read from SARIF | Built |
 | Checkov | Misconfigurations in Terraform, Kubernetes and Dockerfiles, read from SARIF | Built |
+| zizmor | Security problems in GitHub Actions workflow files, read from SARIF | Built |
 | CodeQL and other SARIF scanners | Code issues and more | Planned |
 
-Trivy and gitleaks reports are `.json` files. Semgrep and Checkov reports are `.sarif` files (`semgrep --sarif`, `checkov -o sarif`). A new SARIF scanner needs one entry in the scanner list and a real sample report, not a new parser. See [docs/adr/0014-read-sarif-reports.md](docs/adr/0014-read-sarif-reports.md).
+Trivy and gitleaks reports are `.json` files. Semgrep, Checkov and zizmor reports are `.sarif` files (`semgrep --sarif`, `checkov -o sarif`, `zizmor --offline --format sarif`). For the pipeline files themselves, see [docs/workflow-review.md](docs/workflow-review.md). A new SARIF scanner needs one entry in the scanner list and a real sample report, not a new parser. See [docs/adr/0014-read-sarif-reports.md](docs/adr/0014-read-sarif-reports.md).
 
 ## Use it in a pipeline
 
@@ -232,10 +233,10 @@ action.yml           the reusable GitHub Action
 
 ## Roadmap
 
-Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep and Checkov), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, accepted findings (waivers with an expiry, and visible suppressions in code), a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
+Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep, Checkov and zizmor for GitHub Actions workflows), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, accepted findings (waivers with an expiry, and visible suppressions in code), a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
 
 Next:
-- [ ] A tool that reviews a GitHub Actions workflow and reports gaps in the same finding format
+- [ ] Run zizmor in this project's own pipeline and require its report, so the project is its own first user for workflow review
 - [ ] A baseline generator that writes waivers for a project's existing findings, so only new ones block
 - [ ] More SARIF scanners, starting with CodeQL, each added with a real sample report
 - [ ] Exploit-likelihood ranking (EPSS and CISA KEV)

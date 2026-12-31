@@ -47,6 +47,65 @@ _CATEGORY_WHY = {
 }
 
 
+# Reviewed advice for the common zizmor rules (decision 0018). The wording is ours. The
+# scanner's own text is never used here. A rule that is not listed gets the general advice.
+_WORKFLOW_ADVICE: dict[str, tuple[str, ...]] = {
+    "unpinned-uses": (
+        "Replace the tag or branch after the @ with the action's full commit hash "
+        "(40 characters) and keep the version as a comment. Someone else can move a "
+        "tag or branch. A commit hash cannot be moved.",
+        "Let Dependabot or a similar tool propose hash updates.",
+    ),
+    "template-injection": (
+        "Do not put a ${{ ... }} expression straight into a run: script when its value "
+        "can come from outside, such as a pull request title or a branch name.",
+        "Pass the value in through an environment variable (env:) and use that variable "
+        "in the script instead.",
+    ),
+    "dangerous-triggers": (
+        "Use the pull_request trigger instead of pull_request_target (or workflow_run, "
+        "issue_comment) wherever you can.",
+        "If you must keep it, never check out or run code from the pull request in that "
+        "workflow. It runs with write access and secrets.",
+    ),
+    "artipacked": (
+        "Set persist-credentials: false on the checkout step, unless a later step really "
+        "needs git credentials.",
+        "Otherwise the token stays on disk and can leak through an uploaded artifact.",
+    ),
+    "excessive-permissions": (
+        "Give the workflow the smallest permissions block, for example permissions: {} at "
+        "the top, and grant each job only what it needs, for example contents: read.",
+    ),
+    "known-vulnerable-actions": (
+        "Upgrade the action to a fixed version (the advisory zizmor links says which), "
+        "or remove the action if no fix exists.",
+    ),
+    "cache-poisoning": (
+        "In release or publishing workflows, turn caching off or remove the cache-aware "
+        "action there.",
+        "A poisoned cache can put an attacker's code into what you publish.",
+    ),
+    "secrets-inherit": (
+        "Replace secrets: inherit with an explicit secrets: block that lists only the "
+        "secrets the called workflow needs.",
+    ),
+    "github-env": (
+        "Avoid writing to GITHUB_ENV or GITHUB_PATH in sensitive workflows.",
+        "Pass values between steps with GITHUB_OUTPUT instead.",
+    ),
+    "overprovisioned-secrets": (
+        "Refer to each secret by name instead of passing the whole secrets object, so a "
+        "step only ever sees the one it needs.",
+    ),
+}
+_WORKFLOW_GENERAL = (
+    "Review the workflow setting named in the headline and change it to the safer option. "
+    "zizmor's documentation lists every rule with its recommended fix: "
+    "https://docs.zizmor.sh/audits/",
+)
+
+
 def _ident(value: Any) -> str:
     """A short, cleaned identifier that is safe to place inside our own sentences."""
     return clean_text(value)[:IDENT_MAX]
@@ -126,6 +185,11 @@ def explain(finding: Finding) -> dict[str, Any]:
             "Check that service's logs for use you do not recognize.",
             "If the repository is shared, remove the secret from git history too.",
         ]
+    elif finding.category == "misconfiguration" and finding.scanner == "zizmor":
+        headline = f"Risky GitHub Actions workflow setting in {location}: {rule}"
+        known = _WORKFLOW_ADVICE.get(rule.removeprefix("zizmor/"))
+        steps = list(known or _WORKFLOW_GENERAL)
+        steps.append("Run zizmor again on the workflow files to confirm it is fixed.")
     elif finding.category == "misconfiguration":
         headline = f"Risky configuration in {location}: {rule}"
         steps = [

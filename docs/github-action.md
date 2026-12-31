@@ -1,6 +1,6 @@
 # Use the check in your own GitHub pipeline
 
-This repository ships a reusable GitHub Action. It reads the scan reports your pipeline already saves (Trivy and gitleaks as `.json` files, Semgrep and Checkov as `.sarif` files, all in one folder) and passes or fails the build with one clear verdict. It also writes a readable summary on the run page.
+This repository ships a reusable GitHub Action. It reads the scan reports your pipeline already saves (Trivy and gitleaks as `.json` files, Semgrep, Checkov and zizmor as `.sarif` files, all in one folder; see [workflow review](workflow-review.md) for zizmor) and passes or fails the build with one clear verdict. It also writes a readable summary on the run page.
 
 The Action does not run the scanners. Your own steps run them and save their reports in a folder. The Action only reads that folder. So it needs no accounts, no tokens and no model.
 

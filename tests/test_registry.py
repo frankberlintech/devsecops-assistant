@@ -14,7 +14,9 @@ def test_every_scanner_is_described_consistently():
 
 
 def test_every_built_scanner_is_on_by_default():
-    assert registry.parse_enabled(None) == frozenset({"trivy", "gitleaks", "semgrep", "checkov"})
+    assert registry.parse_enabled(None) == frozenset(
+        {"trivy", "gitleaks", "semgrep", "checkov", "zizmor"}
+    )
 
 
 def test_a_chosen_list_is_used_exactly():
@@ -46,7 +48,7 @@ def test_settings_read_enabled_scanners_from_the_environment(tmp_path, monkeypat
     monkeypatch.setenv("REPORTS_DIR", str(tmp_path))
     monkeypatch.delenv("ENABLED_SCANNERS", raising=False)
     assert config.load_settings().enabled_scanners == frozenset(
-        {"trivy", "gitleaks", "semgrep", "checkov"}
+        {"trivy", "gitleaks", "semgrep", "checkov", "zizmor"}
     )
     monkeypatch.setenv("ENABLED_SCANNERS", "gitleaks")
     assert config.load_settings().enabled_scanners == frozenset({"gitleaks"})

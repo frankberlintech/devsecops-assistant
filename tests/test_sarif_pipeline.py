@@ -12,7 +12,7 @@ from devsecops_assistant.scanners import common
 from test_server_findings import body, session_calls
 
 ROOT = Path(__file__).resolve().parents[1]
-ALL = frozenset({"trivy", "gitleaks", "semgrep", "checkov"})
+ALL = frozenset({"trivy", "gitleaks", "semgrep", "checkov", "zizmor"})
 CLEAN_SEMGREP = {
     "version": "2.1.0",
     "runs": [
