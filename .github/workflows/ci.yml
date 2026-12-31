@@ -123,8 +123,14 @@ jobs:
           echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tgz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
 
+      # zizmor comes from the lock file (fixed version, file hashes), like every other tool.
+      # `uv run --locked` installs it and fails if the lock file is out of date.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
       # Reports go outside the checkout so the scanners never scan their own output.
       # --redact keeps secret values out of the saved report and the logs.
+      # zizmor audits our own workflow files. It runs offline, with no token. With
+      # --format sarif it always exits 0 when it ran, so `check` below decides pass or fail.
       - name: Scan and save the reports
         run: |
           mkdir "$RUNNER_TEMP/reports"
@@ -132,11 +138,12 @@ jobs:
             --report-format json --report-path "$RUNNER_TEMP/reports/gitleaks.json" .
           "$RUNNER_TEMP/trivy" fs --scanners vuln --ignore-unfixed --no-progress \
             --skip-dirs .git --format json --output "$RUNNER_TEMP/reports/trivy.json" .
+          uv run --locked zizmor --offline --format sarif . > "$RUNNER_TEMP/reports/zizmor.sarif"
 
       # Our own reusable Action (decision 0013). It sets up uv and runs `check`.
       - name: Review the results with our own tool
         uses: ./
         with:
           reports: ${{ runner.temp }}/reports
-          require: trivy,gitleaks
+          require: trivy,gitleaks,zizmor
           fail-on: high

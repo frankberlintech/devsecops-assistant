@@ -233,10 +233,9 @@ action.yml           the reusable GitHub Action
 
 ## Roadmap
 
-Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep, Checkov and zizmor for GitHub Actions workflows), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, accepted findings (waivers with an expiry, and visible suppressions in code), a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions), tests.
+Done: Trivy and gitleaks readers (including Trivy misconfigurations), a SARIF reader (Semgrep, Checkov and zizmor for GitHub Actions workflows), common finding shape, scanner registry, guided and summary output, merged duplicate findings, upgrade suggestions, audit log, pipeline `check` with exit codes, SARIF output, accepted findings (waivers with an expiry, and visible suppressions in code), a reusable GitHub Action, CI for this repo (tests, lint, secret scan, dependency scan, pinned actions, and zizmor reviewing its own workflows), tests.
 
 Next:
-- [ ] Run zizmor in this project's own pipeline and require its report, so the project is its own first user for workflow review
 - [ ] A baseline generator that writes waivers for a project's existing findings, so only new ones block
 - [ ] More SARIF scanners, starting with CodeQL, each added with a real sample report
 - [ ] Exploit-likelihood ranking (EPSS and CISA KEV)
