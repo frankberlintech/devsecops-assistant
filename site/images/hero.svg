@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" role="img" aria-labelledby="t">
+  <title id="t">Four scanner reports go into the tool, which ranks them and returns a pass or fail</title>
+  <style>
+    .bg{fill:#ffffff;stroke:#d3d9df}
+    .ink{fill:#1c2024;font:600 15px system-ui,sans-serif}
+    .sub{fill:#555e68;font:13px system-ui,sans-serif}
+    .line{stroke:#7b8794;stroke-width:2;fill:none}
+    .core{fill:#0b5cad}
+    .corefg{fill:#fff;font:700 16px system-ui,sans-serif}
+    .coresub{fill:#dbeafe;font:13px system-ui,sans-serif}
+    .bad{fill:#fdecea;stroke:#b42318}
+    .badfg{fill:#b42318;font:700 20px system-ui,sans-serif}
+    @media (prefers-color-scheme: dark){
+      .bg{fill:#161b21;stroke:#2b333b}
+      .ink{fill:#e6e9ec}.sub{fill:#a3acb5}.line{stroke:#6b7682}
+      .core{fill:#2a6fb8}
+      .bad{fill:#3a1d1b;stroke:#ff8a80}.badfg{fill:#ff8a80}
+    }
+  </style>
+  <g>
+    <rect class="bg" x="12" y="22" width="190" height="52" rx="10"/><text class="ink" x="30" y="46">Trivy</text><text class="sub" x="30" y="64">dependencies</text>
+    <rect class="bg" x="12" y="88" width="190" height="52" rx="10"/><text class="ink" x="30" y="112">gitleaks</text><text class="sub" x="30" y="130">secrets</text>
+    <rect class="bg" x="12" y="154" width="190" height="52" rx="10"/><text class="ink" x="30" y="178">Semgrep</text><text class="sub" x="30" y="196">code</text>
+    <rect class="bg" x="12" y="220" width="190" height="52" rx="10"/><text class="ink" x="30" y="244">Checkov</text><text class="sub" x="30" y="262">infrastructure</text>
+  </g>
+  <g class="line">
+    <path d="M202 48 C 260 48, 270 140, 320 148"/>
+    <path d="M202 114 C 250 114, 270 146, 320 148"/>
+    <path d="M202 180 C 250 180, 270 152, 320 150"/>
+    <path d="M202 246 C 260 246, 270 160, 320 152"/>
+    <path d="M580 150 H 640"/><path d="M630 142 L 642 150 L 630 158"/>
+  </g>
+  <rect class="core" x="320" y="95" width="260" height="110" rx="14"/>
+  <text class="corefg" x="450" y="138" text-anchor="middle">DevSecOps Assistant</text>
+  <text class="coresub" x="450" y="162" text-anchor="middle">reads, merges, ranks</text>
+  <text class="coresub" x="450" y="182" text-anchor="middle">code decides, read-only</text>
+  <rect class="bad" x="650" y="105" width="238" height="90" rx="14" stroke-width="2"/>
+  <text class="badfg" x="769" y="140" text-anchor="middle">FAIL</text>
+  <text class="sub" x="769" y="164" text-anchor="middle">21 blocking findings</text>
+  <text class="sub" x="769" y="182" text-anchor="middle">exit code 1</text>
+</svg>
