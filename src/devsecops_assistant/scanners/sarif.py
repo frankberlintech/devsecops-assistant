@@ -1,4 +1,4 @@
-"""Reading SARIF reports (Semgrep, Checkov) into the common finding shape.
+"""Reading SARIF reports (Semgrep, Checkov, zizmor) into the common finding shape.
 
 SARIF is a format, not a scanner. The tool that made the file names itself inside it,
 and we only accept names on our fixed list in registry.SCANNERS (decision 0003).
@@ -27,6 +27,12 @@ _NAME_SHOWN_MAX = 40
 
 _LEVEL_SEVERITY = {"error": "HIGH", "warning": "MEDIUM", "note": "LOW", "none": "LOW"}
 _DEFAULT_LEVEL = "warning"  # what the SARIF format says when nothing is stated
+
+# zizmor rates each finding itself and says so in a property (decision 0018). Its own
+# rating is more exact than the SARIF level, which only has three steps. It has no
+# "critical" step, and an unknown word is ignored, never guessed.
+_ZIZMOR_RATING_KEY = "zizmor/severity"
+_ZIZMOR_RATING = {"informational": "LOW", "low": "LOW", "medium": "MEDIUM", "high": "HIGH"}
 
 
 def matches(data: Any) -> bool:
@@ -135,12 +141,24 @@ def _rule_for(item: dict[str, Any], rules: list[dict[str, Any]], rule_id: str) -
     return {}
 
 
-def _severity(item: dict[str, Any], rule: dict[str, Any]) -> str:
+def _tool_rating(scanner: str, item: dict[str, Any]) -> str | None:
+    """The severity a tool states in its own property, for the tools that do (zizmor)."""
+    if scanner != "zizmor":
+        return None
+    properties = item.get("properties")
+    raw = properties.get(_ZIZMOR_RATING_KEY) if isinstance(properties, dict) else None
+    return _ZIZMOR_RATING.get(raw.strip().lower()) if isinstance(raw, str) else None
+
+
+def _severity(item: dict[str, Any], rule: dict[str, Any], scanner: str) -> str:
     score = _score(item.get("properties"))
     if score is None:
         score = _score(rule.get("properties"))
     if score is not None:
         return _severity_from_score(score)
+    rated = _tool_rating(scanner, item)
+    if rated is not None:
+        return rated
     level = item.get("level")
     if level is None:
         default = rule.get("defaultConfiguration")
@@ -235,7 +253,7 @@ def parse(data: Any) -> list[Finding]:
                 Finding(
                     scanner=scanner,
                     category=category,
-                    severity=_severity(item, rule),
+                    severity=_severity(item, rule, scanner),
                     id=rule_id,
                     location=f"{path}:{line}" if path and line else path,
                     title=_title(item, rule),

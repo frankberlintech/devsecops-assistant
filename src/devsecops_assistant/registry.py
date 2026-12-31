@@ -56,6 +56,16 @@ SCANNERS: dict[str, ScannerInfo] = {
         report_format="SARIF (checkov -o sarif)",
         sarif_tool_names=("checkov",),
     ),
+    "zizmor": ScannerInfo(
+        name="zizmor",
+        category="misconfiguration",
+        description=(
+            "Security problems in GitHub Actions workflow files, such as unpinned "
+            "actions, risky triggers and code injection."
+        ),
+        report_format="SARIF (zizmor --offline --format sarif)",
+        sarif_tool_names=("zizmor",),
+    ),
 }
 
 

@@ -284,9 +284,9 @@ def test_the_waiver_limits_stated_match_the_code():
 
 def test_the_scanners_named_are_the_ones_the_tool_reads():
     body = raw()
-    for name in ("Trivy", "gitleaks", "Semgrep", "Checkov"):
+    for name in ("Trivy", "gitleaks", "Semgrep", "Checkov", "zizmor"):
         assert name in body
-    assert set(registry.SCANNERS) == {"trivy", "gitleaks", "semgrep", "checkov"}
+    assert set(registry.SCANNERS) == {"trivy", "gitleaks", "semgrep", "checkov", "zizmor"}
 
 
 def test_the_status_is_honest():
