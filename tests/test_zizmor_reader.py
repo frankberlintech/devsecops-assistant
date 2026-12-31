@@ -400,11 +400,10 @@ def test_the_example_settings_name_zizmor():
     assert "zizmor" in example
 
 
-def test_the_next_steps_no_longer_promise_a_workflow_reviewer_of_our_own():
+def test_the_next_steps_do_not_promise_a_workflow_reviewer_of_our_own():
     readme = (ROOT / "README.md").read_text().split("Next:", 1)[1].split("\n## ", 1)[0]
     site = (ROOT / "site" / "index.html").read_text()
     site_next = site.split("<h3>Next</h3>", 1)[1].split("<h3>Limits today</h3>", 1)[0]
     for text in (readme, site_next):
         assert "reviews a GitHub Actions workflow" not in text
         assert "reviews GitHub Actions workflows" not in text
-        assert "zizmor" in text and "own pipeline" in text

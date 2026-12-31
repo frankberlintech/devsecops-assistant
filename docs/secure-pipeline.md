@@ -2,7 +2,7 @@
 
 Ideas for any team that wants a safer CI/CD pipeline. Each control says why it matters, how to do it, and where it appears in this project's own pipeline ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)). The examples use GitHub Actions, but the ideas apply to any CI system.
 
-This project's pipeline has four jobs: job `test` runs the tests, job `lint` checks style and types, job `secrets` scans for committed secrets, and job `dependencies` scans for vulnerable libraries.
+This project's pipeline has five jobs: job `test` runs the tests, job `lint` checks style and types, job `secrets` scans for committed secrets, job `dependencies` scans for vulnerable libraries, and job `review` reads all the saved scan reports with our own tool.
 
 A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses any of these properties, and another test (`tests/test_pipeline_guide.py`) checks that this guide still matches the real file.
 
@@ -102,7 +102,15 @@ A guard test (`tests/test_ci_workflow.py`) fails the build if the pipeline loses
 
 **How.** Let each scanner save its report as a file without deciding the result. Then run one step that reads every report, applies one policy, writes a summary, and fails when an expected report is missing or unreadable.
 
-**In our CI.** The job `review` saves the gitleaks and Trivy reports, then runs our own reusable Action (`uses: ./`, see [using it in your pipeline](github-action.md)) with `require: trivy,gitleaks` and `fail-on: high`, so a missing scanner is an error and the result appears on the run page.
+**In our CI.** The job `review` saves the gitleaks, Trivy and zizmor reports, then runs our own reusable Action (`uses: ./`, see [using it in your pipeline](github-action.md)) with `require: trivy,gitleaks,zizmor` and `fail-on: high`, so a missing scanner is an error and the result appears on the run page.
+
+### 13. Audit the workflow files themselves
+
+**Why it matters.** A workflow file is code that runs with your repository's secrets. An unpinned action, a risky trigger or a pasted pull request title can hand those secrets to an attacker, and none of the other scanners look at these files.
+
+**How.** Run a scanner built for workflow files, such as zizmor, in the first stage next to the other source scanners. Save its report as a file, run it offline so it needs no token, and let the one review step decide pass or fail, because zizmor itself exits 0 when it writes a report.
+
+**In our CI.** The job `review` runs `uv run --locked zizmor --offline --format sarif` on the repository and saves the report next to the others. zizmor comes from the lock file, so its version and file hashes are fixed. The report is required by `require: trivy,gitleaks,zizmor`, so a missing report is an error. See [reviewing workflows](workflow-review.md).
 
 ## Not in our pipeline yet
 

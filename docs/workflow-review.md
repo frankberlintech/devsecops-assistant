@@ -41,6 +41,15 @@ created = 2026-12-01
 expires = 2027-02-01
 ```
 
+## In this project's own pipeline
+
+The project reviews its own workflow files this way. The `review` job in `.github/workflows/ci.yml` runs zizmor and saves `zizmor.sarif` next to the Trivy and gitleaks reports. Our Action then reads all three with `require: trivy,gitleaks,zizmor` and `fail-on: high`.
+
+- zizmor is a locked development dependency (`pyproject.toml` and `uv.lock`), so its version and file hashes are fixed. After you update the project, run `uv sync` to install it.
+- It runs offline and gets no token or secret.
+- A test (`tests/test_zizmor_pipeline.py`) runs the real zizmor on the real workflow files and checks that they pass this review.
+- zizmor shows only its default ("regular") findings. Style-level notes, such as a workflow without a name, appear only with `--persona pedantic`. If you want them, add the option to the command.
+
 ## A known limit: inline ignores are invisible
 
 If a workflow line carries a `# zizmor: ignore[rule]` comment, zizmor leaves that finding out of its report. This tool cannot list it as "suppressed in code" or count it again with `--strict-suppressions`. If you want every accepted finding shown with an owner and an expiry date, use a waiver and not an inline ignore.

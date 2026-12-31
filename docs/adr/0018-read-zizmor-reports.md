@@ -30,5 +30,5 @@ zizmor becomes the fifth scanner on the list, and its SARIF report is read by th
 ## Consequences
 
 - The tool now covers the pipeline files with a maintained scanner, with no new parser and no new way to trust text.
-- The next step is to run zizmor in this project's own pipeline and require its report, so the project is its own first user for this scanner too.
+- This project's own CI runs zizmor in the `review` job and requires its report, so the project reviews its own workflows and is the first user of this scanner. zizmor is a locked development dependency, runs offline without a token, and its report is saved next to the others.
 - Support for other pipeline tools (actionlint, Scorecard) works the same way: one entry and a real sample report, if they write SARIF.

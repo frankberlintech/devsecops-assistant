@@ -40,8 +40,8 @@ def test_the_action_runs_after_the_scanners_have_saved_their_reports():
     assert review.index("Scan and save the reports") < review.index("uses: ./")
 
 
-def test_the_review_job_requires_both_scanners():
-    assert "require: trivy,gitleaks" in job("review")
+def test_the_review_job_requires_every_scanner_it_runs():
+    assert "require: trivy,gitleaks,zizmor" in job("review")
 
 
 def test_the_review_job_keeps_the_job_summary_page_on():
