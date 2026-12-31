@@ -25,6 +25,7 @@ zizmor becomes the fifth scanner on the list, and its SARIF report is read by th
 
 - **Findings ignored in the workflow disappear.** When a workflow line carries a `# zizmor: ignore[...]` comment, zizmor leaves that finding out of its SARIF report completely. Unlike Semgrep and Checkov, the tool cannot list it under "Suppressed in code", and `--strict-suppressions` cannot count it again. The ignore stays visible in the workflow file and in review, but not in our output. A team that wants every accepted finding listed should use a waiver instead of an inline ignore.
 - **Offline skips four audits**, as above.
+- **The default mode skips a top-level `permissions: write-all`.** zizmor reports that mistake at job level, but at workflow level only with `--persona pedantic` (or `auditor`). The stricter mode adds style notes rated Informational or Low. This project's pipeline and the example job use the default mode for now. This project's own tests check its top-level permissions directly (`tests/test_ci_workflow.py`).
 - **Pipeline-wide order.** zizmor reads files only, so it belongs in the first stage with the other source scanners. Our check reads its report in the stage after.
 
 ## Consequences

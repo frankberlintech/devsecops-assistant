@@ -1,7 +1,7 @@
 name: DevSecOps assistant check
 description: >-
-  Read scan reports (Trivy and gitleaks JSON files) saved in a folder, then pass or fail
-  the pipeline. A missing, unreadable or unknown report is an error, never a pass.
+  Read scan reports saved in a folder (Trivy and gitleaks as JSON files, Semgrep, Checkov
+  and zizmor as SARIF files), then pass or fail the pipeline. A missing, unreadable or unknown report is an error, never a pass.
   This Action does not run the scanners. Your own steps run them and save their reports.
 
 inputs:
@@ -13,7 +13,9 @@ inputs:
     required: false
     default: high
   require:
-    description: Comma-separated scanners that must have a report, for example trivy,gitleaks.
+    description: >-
+      Comma-separated scanners that must have a report. Allowed names: trivy, gitleaks,
+      semgrep, checkov, zizmor. For example trivy,gitleaks,zizmor.
     required: false
     default: ""
   allow-secrets:

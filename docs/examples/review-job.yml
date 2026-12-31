@@ -1,0 +1,69 @@
+# Copy this file to .github/workflows/security-review.yml in YOUR repository.
+#
+# It runs five scanners, saves their reports in one folder, and lets
+# devsecops-assistant read them and decide pass or fail. Replace <full-commit-sha>
+# with the full 40-character hash of the commit you reviewed (see docs/github-action.md).
+# Remove a scanner you do not need: delete its command and its name from `require:`.
+name: Security review
+on:
+  pull_request:
+
+# Read-only. The job needs no more than this.
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+      TRIVY_VERSION: 0.77.0
+      TRIVY_SHA256: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+    steps:
+      # The whole git history, so gitleaks can look for secrets that were deleted later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (fixed version, checksum verified)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Install Trivy (fixed version, checksum verified)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/trivy.tgz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VERSION}/trivy_${TRIVY_VERSION}_Linux-64bit.tar.gz"
+          echo "${TRIVY_SHA256}  $RUNNER_TEMP/trivy.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/trivy.tgz" -C "$RUNNER_TEMP" trivy
+
+      # uv runs the Python scanners below. The versions are fixed (checked on 2026-12-31).
+      # For file hash checking as well, put them in a requirements file with hashes.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+
+      # Reports go outside the checkout, so no scanner scans another one's output.
+      # No scanner decides the result here. Each step succeeds even when it finds
+      # problems (--exit-code 0, --soft-fail, or SARIF output). The review step decides.
+      - name: Scan and save the reports
+        run: |
+          mkdir "$RUNNER_TEMP/reports"
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 0 \
+            --report-format json --report-path "$RUNNER_TEMP/reports/gitleaks.json" .
+          "$RUNNER_TEMP/trivy" fs --scanners vuln --ignore-unfixed --no-progress \
+            --skip-dirs .git --format json --output "$RUNNER_TEMP/reports/trivy.json" .
+          uvx semgrep@1.190.0 scan --config p/default --sarif \
+            --output "$RUNNER_TEMP/reports/semgrep.sarif" --metrics off .
+          uvx checkov@3.4.20 -d . -o sarif --output-file-path "$RUNNER_TEMP/reports" --soft-fail
+          uvx zizmor@1.34.0 --offline --format sarif . > "$RUNNER_TEMP/reports/zizmor.sarif"
+
+      - name: Review the results
+        uses: frankberlintech/devsecops-assistant@<full-commit-sha>
+        with:
+          reports: ${{ runner.temp }}/reports
+          require: trivy,gitleaks,semgrep,checkov,zizmor
+          fail-on: high
