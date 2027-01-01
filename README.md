@@ -208,6 +208,8 @@ For Claude Desktop, add this to its MCP configuration file (use the full path of
 
 Then ask the assistant what is in your reports and what to fix first. Never put a real token or key in a configuration you share.
 
+To check how a real AI behaves with it, including reports that try to give it orders, follow the [AI connection test](docs/ai-connection-test.md).
+
 ## Project layout
 
 ```text
