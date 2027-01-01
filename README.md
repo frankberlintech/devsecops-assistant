@@ -154,7 +154,7 @@ The repository is also a composite Action. Pin it to a full commit hash, because
     fail-on: high
 ```
 
-It needs no secrets and no token, and it does not install or run scanners. All inputs are in [docs/github-action.md](docs/github-action.md). This repository's own `review` job uses it, and writes a summary like this on every run. A complete copy-paste job with all five scanners is in [docs/examples/review-job.yml](docs/examples/review-job.yml).
+It needs no secrets and no token, and it does not install or run scanners. For the shortest job that really runs, copy [docs/examples/quick-start-job.yml](docs/examples/quick-start-job.yml) (one scanner). For all five, copy [docs/examples/review-job.yml](docs/examples/review-job.yml). All inputs are in [docs/github-action.md](docs/github-action.md). Maintainers: see [docs/releasing.md](docs/releasing.md). This repository's own `review` job uses it, and writes a summary like this on every run. A complete copy-paste job with all five scanners is in [docs/examples/review-job.yml](docs/examples/review-job.yml).
 
 ![The review job summary on a GitHub Actions run: Security check PASS, two reports checked, no blocking findings](docs/images/review-summary.png)
 
