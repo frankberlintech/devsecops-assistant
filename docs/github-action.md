@@ -6,12 +6,14 @@ The Action does not run the scanners. Your own steps run them and save their rep
 
 ## Quick start
 
+This is the shortest job that really runs. It installs one scanner (gitleaks, which looks for secrets) at a fixed version, checks the download, saves the report, and lets the Action decide. The runner does not have gitleaks or Trivy installed, so every scanner you use needs an install step like this one. The file is [`examples/quick-start-job.yml`](examples/quick-start-job.yml). Copy it to `.github/workflows/security-review.yml`.
+
 ```yaml
 name: Security review
 on:
   pull_request:
 
-# Read-only. The Action needs no more than this.
+# Read-only. The job needs no more than this.
 permissions:
   contents: read
 
@@ -19,32 +21,40 @@ jobs:
   review:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
     steps:
+      # The whole git history, so gitleaks can look for secrets that were deleted later.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      # Your own steps run the scanners and save their JSON reports in one folder.
-      - name: Scan and save the reports
+      - name: Install gitleaks (fixed version, checksum verified)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+
+      # The report goes outside the checkout. gitleaks does not decide the result
+      # (--exit-code 0): the review step below does.
+      - name: Scan and save the report
         run: |
           mkdir "$RUNNER_TEMP/reports"
-          gitleaks git --redact --exit-code 0 \
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 0 \
             --report-format json --report-path "$RUNNER_TEMP/reports/gitleaks.json" .
-          trivy fs --scanners vuln --ignore-unfixed --format json \
-            --output "$RUNNER_TEMP/reports/trivy.json" .
 
-      - name: Review the results
+      - name: Review the result
         uses: frankberlintech/devsecops-assistant@<full-commit-sha>
         with:
           reports: ${{ runner.temp }}/reports
-          require: trivy,gitleaks
+          require: gitleaks
           fail-on: high
 ```
 
-Replace `<full-commit-sha>` with the commit you reviewed. Install the scanners at a fixed version and check their checksum, as our own pipeline does (see [the secure pipeline guide](secure-pipeline.md)).
-
-This example uses two scanners to stay short. For all five, copy the complete job from [`examples/review-job.yml`](examples/review-job.yml). It is audited by zizmor in this project's tests, like any workflow we ship.
+Replace `<full-commit-sha>` with the commit you reviewed (see the questions below). For more scanners (Trivy, Semgrep, Checkov and zizmor), copy the complete job from [`examples/review-job.yml`](examples/review-job.yml) instead. It is audited by zizmor in this project's tests, like any workflow we ship. See [the secure pipeline guide](secure-pipeline.md) for why each setting is there.
 
 ## The scanners and how to run each one
 
@@ -74,7 +84,7 @@ Always write the full 40-character commit hash after the `@`, never a branch or 
 
 **Do I need an account, a token or an AI model?** No. The Action reads files. No token, no account and no model. It does not send your reports anywhere.
 
-**Where do I get the commit hash?** In a clone of this repository at the commit you reviewed, run `git rev-parse HEAD`. It prints the full 40-character hash. Use that, never a tag or a branch name.
+**Where do I get the commit hash?** From a release, or from a clone. A release's notes show the reviewed hash. To check it yourself, run `git ls-remote https://github.com/frankberlintech/devsecops-assistant refs/tags/v0.1.0`, which prints the 40-character hash that tag points to. Or, in a clone at the commit you reviewed, run `git rev-parse HEAD`. Write the full hash after the `@`, never a tag or a branch name, because a tag can be moved. A comment such as `# v0.1.0` after the hash tells readers which release it is.
 
 **I do not use Terraform, Docker or Kubernetes. Do I need Checkov?** No. To skip any scanner, delete its command from the job and remove its name from `require`. (Checkov in a project with no infrastructure files still writes an empty report, so keeping it does no harm. It only costs time.)
 

@@ -1,0 +1,49 @@
+# Copy this file to .github/workflows/security-review.yml in YOUR repository.
+#
+# The shortest job that works: one scanner (gitleaks, which looks for secrets) and
+# devsecops-assistant, which reads the report and decides pass or fail. Replace
+# <full-commit-sha> with the full 40-character hash of the commit you reviewed
+# (see docs/github-action.md). To add more scanners, use examples/review-job.yml.
+name: Security review
+on:
+  pull_request:
+
+# Read-only. The job needs no more than this.
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      # The whole git history, so gitleaks can look for secrets that were deleted later.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (fixed version, checksum verified)
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/gitleaks.tgz" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/gitleaks.tgz" | sha256sum --check --strict
+          tar -xzf "$RUNNER_TEMP/gitleaks.tgz" -C "$RUNNER_TEMP" gitleaks
+
+      # The report goes outside the checkout. gitleaks does not decide the result
+      # (--exit-code 0): the review step below does.
+      - name: Scan and save the report
+        run: |
+          mkdir "$RUNNER_TEMP/reports"
+          "$RUNNER_TEMP/gitleaks" git --redact --no-banner --exit-code 0 \
+            --report-format json --report-path "$RUNNER_TEMP/reports/gitleaks.json" .
+
+      - name: Review the result
+        uses: frankberlintech/devsecops-assistant@<full-commit-sha>
+        with:
+          reports: ${{ runner.temp }}/reports
+          require: gitleaks
+          fail-on: high
